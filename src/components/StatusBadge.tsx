@@ -17,8 +17,8 @@ export function StatusBadge({
   if (status === "available") {
     return (
       <span
-        className={`inline-flex items-center gap-2 rounded-full border border-emerald-500/35 bg-emerald-500/12 font-medium text-emerald-300 ${
-          compact ? "px-2.5 py-1 text-xs" : "px-3.5 py-1.5 text-sm"
+        className={`inline-flex items-center gap-2 rounded-full border border-emerald-400/35 bg-emerald-500/12 font-semibold text-emerald-200 shadow-[0_0_24px_-6px_rgba(16,185,129,0.5)] backdrop-blur-md ${
+          compact ? "px-2.5 py-1 text-[11px]" : "px-4 py-1.5 text-sm"
         }`}
       >
         <span className="relative flex h-2.5 w-2.5">
@@ -34,8 +34,8 @@ export function StatusBadge({
     const countdownText = formatCountdownMMSS(remainingSeconds);
     return (
       <span
-        className={`inline-flex items-center gap-2 rounded-full border border-amber-500/35 bg-amber-500/12 font-medium text-amber-300 ${
-          compact ? "px-2.5 py-1 text-xs" : "px-3.5 py-1.5 text-sm"
+        className={`inline-flex items-center gap-2 rounded-full border border-amber-400/35 bg-amber-500/12 font-semibold text-amber-200 shadow-[0_0_24px_-6px_rgba(245,158,11,0.45)] backdrop-blur-md ${
+          compact ? "px-2.5 py-1 text-[11px]" : "px-4 py-1.5 text-sm"
         }`}
       >
         <span className="relative flex h-2.5 w-2.5">
@@ -51,12 +51,12 @@ export function StatusBadge({
 
   return (
     <span
-      className={`inline-flex items-center gap-2 rounded-full border border-rose-500/30 bg-rose-500/10 font-medium text-rose-300 ${
-        compact ? "px-2.5 py-1 text-xs" : "px-3.5 py-1.5 text-sm"
+      className={`inline-flex items-center gap-2 rounded-full border border-rose-400/30 bg-rose-500/10 font-semibold text-rose-200 backdrop-blur-md ${
+        compact ? "px-2.5 py-1 text-[11px]" : "px-4 py-1.5 text-sm"
       }`}
     >
-      <span className="h-2.5 w-2.5 rounded-full bg-rose-400" />
-      <span>Offline</span>
+      <span className="h-2 w-2 rounded-full bg-rose-400" />
+      <span>PC Offline</span>
     </span>
   );
 }

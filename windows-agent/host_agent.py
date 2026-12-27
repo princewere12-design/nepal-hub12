@@ -28,6 +28,7 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent
 ENV_PATH = BASE_DIR / ".env"
 LOG_PATH = BASE_DIR / "agent.log"
+KIOSK_STOP_FLAG = BASE_DIR / "stop_kiosk.flag"
 
 
 def setup_logger() -> logging.Logger:
@@ -97,6 +98,14 @@ def enforce_session_end(
     reason: str,
 ) -> None:
     logger.warning("=== ENFORCING SESSION END (%s) ===", reason)
+
+    # 0. Signal vodka_kiosk.ahk to exit cleanly (restores taskbar & prevents auto-relaunch)
+    try:
+        KIOSK_STOP_FLAG.write_text("stop\n", encoding="utf-8")
+        logger.info("Wrote kiosk stop flag: %s", KIOSK_STOP_FLAG)
+        time.sleep(1.0)
+    except Exception as exc:
+        logger.warning("Could not write kiosk stop flag: %s", exc)
 
     # 1. Force-kill the game process(es). Supports comma-separated names too.
     exe_names = [item.strip() for item in game_exe_name.split(",") if item.strip()]
@@ -195,6 +204,12 @@ def main() -> None:
 
                 if status == "active":
                     if last_status != "active" or last_active_session_id != session_id:
+                        if KIOSK_STOP_FLAG.exists():
+                            try:
+                                KIOSK_STOP_FLAG.unlink()
+                                logger.info("Cleared kiosk stop flag for new active session.")
+                            except Exception as exc:
+                                logger.warning("Could not remove kiosk stop flag: %s", exc)
                         logger.info(
                             "Session ACTIVE (id=%s, remaining=%ss)",
                             session_id,

@@ -8,14 +8,19 @@ import {
   CheckCircle2,
   Clock,
   Gamepad2,
+  Gauge,
+  Hash,
   ImagePlus,
   Loader2,
   Maximize2,
+  Phone,
   QrCode,
   ShieldCheck,
   Smartphone,
   Sparkles,
   Upload,
+  User,
+  Wallet,
   X,
   Zap,
 } from "lucide-react";
@@ -83,7 +88,6 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
     }
   }, []);
 
-  // Poll /api/status every 5s
   useEffect(() => {
     if (!initialData) {
       void fetchStatus();
@@ -94,7 +98,6 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
     return () => window.clearInterval(pollId);
   }, [fetchStatus, initialData]);
 
-  // Smooth local 1-second tick for "free in MM:SS"
   useEffect(() => {
     if (pcStatus !== "in_use" || remainingSeconds <= 0) return;
     const tickId = window.setInterval(() => {
@@ -103,7 +106,6 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
     return () => window.clearInterval(tickId);
   }, [pcStatus, remainingSeconds]);
 
-  // Cleanup screenshot preview URL on unmount / change
   useEffect(() => {
     return () => {
       if (screenshotPreview) URL.revokeObjectURL(screenshotPreview);
@@ -122,7 +124,9 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
       return;
     }
 
-    if (!["image/jpeg", "image/jpg", "image/png", "image/webp"].includes(file.type)) {
+    if (
+      !["image/jpeg", "image/jpg", "image/png", "image/webp"].includes(file.type)
+    ) {
       setSubmitError("Please upload a PNG, JPG, or WebP screenshot.");
       return;
     }
@@ -199,30 +203,35 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
     }
   };
 
+  const highestDuration = packages.reduce(
+    (max, p) => Math.max(max, p.duration_minutes),
+    0
+  );
+
   return (
     <div className="gaming-grid-bg min-h-[100dvh]">
       {/* Top Navbar */}
-      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#07080d]/85 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-cyan-500 text-slate-950 shadow-lg shadow-emerald-500/20">
+      <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-[#05070c]/80 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400 via-teal-400 to-cyan-500 text-slate-950 shadow-lg shadow-emerald-500/25">
               <Gamepad2 className="h-5 w-5" />
             </div>
             <div>
-              <p className="font-display text-base font-bold leading-none tracking-tight text-white">
+              <p className="font-display text-lg font-bold leading-none tracking-tight text-white">
                 CloudRig<span className="text-emerald-400">.np</span>
               </p>
-              <p className="mt-0.5 text-[10px] font-medium uppercase tracking-widest text-slate-400">
-                Mobile Cloud PC
+              <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-400">
+                Nepal Cloud Gaming
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             {loadingStatus ? (
               <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-slate-300">
                 <Loader2 className="h-3 w-3 animate-spin" />
-                Checking PC
+                Checking
               </span>
             ) : (
               <StatusBadge
@@ -231,59 +240,105 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
                 compact
               />
             )}
+            <Link
+              href="/admin"
+              className="hidden rounded-xl border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:border-white/20 hover:bg-white/10 hover:text-white sm:inline-flex"
+            >
+              Admin
+            </Link>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-4 pb-16 pt-6 sm:px-6 sm:pt-10">
-        {/* Hero */}
-        <section className="mb-8 text-center sm:mb-10">
-          <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-cyan-500/25 bg-cyan-500/10 px-3 py-1 text-xs font-medium text-cyan-300">
-            <Sparkles className="h-3.5 w-3.5" />
-            <span>No Moonlight or Tailscale Install Needed</span>
+      <main className="mx-auto max-w-6xl px-4 pb-20 pt-8 sm:px-6 sm:pt-12">
+        {/* Hero Section */}
+        <section className="mb-10 text-center sm:mb-12">
+          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-3.5 py-1.5 text-xs font-semibold text-emerald-200 backdrop-blur">
+            <Sparkles className="h-3.5 w-3.5 text-emerald-300" />
+            <span>Instant Browser Streaming • No App Install</span>
           </div>
 
-          <h1 className="font-display text-3xl font-bold tracking-tight text-white sm:text-5xl">
+          <h1 className="mx-auto max-w-3xl font-display text-4xl font-bold leading-[1.08] tracking-tight text-white sm:text-6xl">
             Play PC Games on Your{" "}
-            <span className="bg-gradient-to-r from-emerald-400 via-cyan-300 to-teal-300 bg-clip-text text-transparent">
+            <span className="bg-gradient-to-r from-emerald-300 via-teal-300 to-cyan-300 bg-clip-text text-transparent">
               Mobile Browser
             </span>
           </h1>
-          <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-slate-400 sm:text-base">
-            Pick a time pack, scan the eSewa / Fonepay QR, and play fullscreen in
-            Chrome or Safari the moment your payment is approved.
+          <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-slate-400 sm:text-base">
+            Pick a time pack, scan the eSewa / Fonepay QR, and launch directly
+            into a live fullscreen PC game session right inside Chrome or
+            Safari.
           </p>
 
-          <div className="mt-5 flex justify-center">
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
             <StatusBadge
               status={pcStatus}
               remainingSeconds={remainingSeconds}
             />
           </div>
+
           {statusError && (
-            <p className="mt-2 text-xs text-amber-400">{statusError}</p>
+            <p className="mt-2.5 text-xs text-amber-400">{statusError}</p>
           )}
+
+          {/* Feature Highlights Strip */}
+          <div className="mx-auto mt-6 flex max-w-2xl flex-wrap items-center justify-center gap-2 text-[11px] font-medium text-slate-300 sm:gap-3 sm:text-xs">
+            {[
+              { icon: Gauge, text: "Low-Latency 60 FPS" },
+              { icon: Wallet, text: "eSewa & Fonepay QR" },
+              { icon: Smartphone, text: "Works on Any Phone" },
+              { icon: ShieldCheck, text: "Private Dedicated Session" },
+            ].map((item) => (
+              <span
+                key={item.text}
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 backdrop-blur"
+              >
+                <item.icon className="h-3.5 w-3.5 text-cyan-300" />
+                {item.text}
+              </span>
+            ))}
+          </div>
         </section>
 
-        {/* How it works strip */}
-        <section className="mb-8 grid grid-cols-3 gap-2 sm:gap-4">
+        {/* How it works 3-step cards */}
+        <section className="mb-8 grid grid-cols-3 gap-2.5 sm:mb-10 sm:gap-4">
           {[
-            { icon: QrCode, label: "1. Pay via QR", sub: "eSewa / Fonepay" },
-            { icon: ShieldCheck, label: "2. Quick Approve", sub: "Usually < 1 min" },
-            { icon: Smartphone, label: "3. Play Live", sub: "Browser fullscreen" },
+            {
+              num: "01",
+              icon: QrCode,
+              label: "Scan & Pay",
+              sub: "eSewa / Fonepay",
+            },
+            {
+              num: "02",
+              icon: ShieldCheck,
+              label: "Quick Approve",
+              sub: "Usually under 1 min",
+            },
+            {
+              num: "03",
+              icon: Gamepad2,
+              label: "Play Live",
+              sub: "Fullscreen in browser",
+            },
           ].map((step) => (
             <div
-              key={step.label}
-              className="flex flex-col items-center rounded-2xl border border-white/10 bg-slate-900/50 px-2 py-3 text-center backdrop-blur sm:flex-row sm:gap-3 sm:px-4 sm:py-3.5 sm:text-left"
+              key={step.num}
+              className="glass-card-subtle flex flex-col items-center rounded-2xl px-2.5 py-3.5 text-center transition hover:border-white/15 sm:flex-row sm:gap-3.5 sm:px-5 sm:py-4 sm:text-left"
             >
-              <div className="mb-1.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-500/12 text-emerald-400 sm:mb-0 sm:h-10 sm:w-10">
-                <step.icon className="h-4 w-4 sm:h-5 sm:w-5" />
+              <div className="relative mb-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-emerald-400/25 bg-emerald-500/10 text-emerald-300 sm:mb-0 sm:h-11 sm:w-11">
+                <step.icon className="h-5 w-5" />
+                <span className="absolute -right-1.5 -top-1.5 rounded-md bg-slate-900 px-1 py-0.5 font-mono text-[9px] font-bold text-cyan-300 ring-1 ring-white/10">
+                  {step.num}
+                </span>
               </div>
               <div>
-                <p className="text-xs font-semibold text-white sm:text-sm">
+                <p className="font-display text-xs font-bold text-white sm:text-sm">
                   {step.label}
                 </p>
-                <p className="text-[10px] text-slate-400 sm:text-xs">{step.sub}</p>
+                <p className="text-[10px] text-slate-400 sm:text-xs">
+                  {step.sub}
+                </p>
               </div>
             </div>
           ))}
@@ -297,18 +352,18 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
           {/* Left Column: Package Selection + QR Preview */}
           <div className="space-y-6 lg:col-span-5">
             {/* Step 1: Select Package */}
-            <div className="rounded-3xl border border-white/10 bg-[#0f121b]/90 p-5 shadow-xl shadow-black/40 backdrop-blur sm:p-6">
+            <div className="glass-card rounded-3xl p-5 sm:p-6">
               <div className="mb-4 flex items-center justify-between">
-                <h2 className="font-display text-lg font-semibold text-white">
+                <h2 className="font-display text-lg font-bold text-white">
                   1. Choose Time Pack
                 </h2>
-                <span className="text-xs font-medium text-emerald-400">
-                  Prices in NPR
+                <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">
+                  NPR
                 </span>
               </div>
 
               {packages.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-white/15 bg-white/5 p-6 text-center text-sm text-slate-400">
+                <div className="rounded-2xl border border-dashed border-white/15 bg-white/[0.03] p-6 text-center text-sm text-slate-400">
                   {loadingStatus
                     ? "Loading packages..."
                     : "No active packages available right now."}
@@ -318,7 +373,13 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
                   {packages.map((pkg, idx) => {
                     const isSelected = pkg.id === selectedPackage?.id;
                     const isPopular = idx === 1 || pkg.duration_minutes === 60;
-                    const perMin = (pkg.price_npr / pkg.duration_minutes).toFixed(1);
+                    const isBestValue =
+                      packages.length > 1 &&
+                      pkg.duration_minutes === highestDuration &&
+                      !isPopular;
+                    const perMin = (
+                      pkg.price_npr / pkg.duration_minutes
+                    ).toFixed(1);
 
                     return (
                       <button
@@ -327,28 +388,35 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
                         onClick={() => setSelectedPackageId(pkg.id)}
                         className={`group relative flex w-full items-center justify-between rounded-2xl border p-4 text-left transition-all active:scale-[0.99] ${
                           isSelected
-                            ? "border-emerald-400 bg-emerald-500/12 shadow-[0_0_24px_rgba(16,185,129,0.16)]"
-                            : "border-white/10 bg-slate-900/60 hover:border-white/25 hover:bg-slate-800/60"
+                            ? "border-emerald-400 bg-gradient-to-r from-emerald-500/15 to-cyan-500/10 shadow-[0_0_28px_-6px_rgba(16,185,129,0.45)]"
+                            : "border-white/10 bg-black/30 hover:border-white/25 hover:bg-white/[0.04]"
                         }`}
                       >
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center gap-3.5">
                           <div
                             className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition ${
                               isSelected
-                                ? "border-emerald-400 bg-emerald-400 text-slate-950"
-                                : "border-slate-600 bg-transparent"
+                                ? "border-emerald-300 bg-emerald-400 text-slate-950"
+                                : "border-slate-600 bg-transparent group-hover:border-slate-400"
                             }`}
                           >
-                            {isSelected && <CheckCircle2 className="h-3.5 w-3.5" />}
+                            {isSelected && (
+                              <CheckCircle2 className="h-3.5 w-3.5" />
+                            )}
                           </div>
                           <div>
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
                               <span className="font-display text-base font-bold text-white">
                                 {pkg.name}
                               </span>
                               {isPopular && (
-                                <span className="rounded-full bg-cyan-500/20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-cyan-300">
+                                <span className="rounded-full bg-cyan-400/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-cyan-200 ring-1 ring-cyan-400/30">
                                   Popular
+                                </span>
+                              )}
+                              {isBestValue && (
+                                <span className="rounded-full bg-emerald-400/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-200 ring-1 ring-emerald-400/30">
+                                  Best Value
                                 </span>
                               )}
                             </div>
@@ -377,23 +445,28 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
             </div>
 
             {/* Step 2: QR Code Payment Preview */}
-            <div className="rounded-3xl border border-white/10 bg-[#0f121b]/90 p-5 shadow-xl shadow-black/40 backdrop-blur sm:p-6">
-              <div className="mb-4 flex items-center justify-between">
-                <h2 className="font-display text-lg font-semibold text-white">
+            <div className="glass-card rounded-3xl p-5 sm:p-6">
+              <div className="mb-4 flex items-center justify-between gap-2">
+                <h2 className="font-display text-lg font-bold text-white">
                   2. Scan & Pay
                 </h2>
-                <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
-                  eSewa / Fonepay
-                </span>
+                <div className="flex items-center gap-1.5">
+                  <span className="rounded-full border border-emerald-400/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                    eSewa
+                  </span>
+                  <span className="rounded-full border border-rose-400/30 bg-rose-500/10 px-2 py-0.5 text-[10px] font-semibold text-rose-200">
+                    Fonepay
+                  </span>
+                </div>
               </div>
 
-              <div className="flex flex-col items-center rounded-2xl border border-white/10 bg-slate-950/70 p-4 text-center">
+              <div className="flex flex-col items-center rounded-2xl border border-white/10 bg-black/40 p-5 text-center">
                 {qrImageUrl ? (
                   <>
                     <button
                       type="button"
                       onClick={() => setQrModalOpen(true)}
-                      className="group relative overflow-hidden rounded-2xl border-4 border-white bg-white p-2 shadow-lg transition hover:scale-[1.02]"
+                      className="group relative overflow-hidden rounded-2xl border-4 border-white bg-white p-2.5 shadow-2xl shadow-black/60 transition hover:scale-[1.02]"
                       aria-label="Enlarge payment QR code"
                     >
                       <img
@@ -401,14 +474,14 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
                         alt="eSewa / Fonepay Payment QR Code"
                         className="h-52 w-52 object-contain sm:h-56 sm:w-56"
                       />
-                      <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-slate-900/90 px-2.5 py-1 text-[10px] font-medium text-white shadow">
+                      <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-slate-900/90 px-2.5 py-1 text-[10px] font-semibold text-white shadow backdrop-blur">
                         <Maximize2 className="h-3 w-3" />
                         Zoom
                       </span>
                     </button>
-                    <p className="mt-3 text-xs text-slate-400">
-                      Tap QR to enlarge or screenshot it to scan inside eSewa /
-                      Khalti / Banking app.
+                    <p className="mt-3.5 text-xs text-slate-400">
+                      Tap QR to enlarge or screenshot it to scan in eSewa,
+                      Khalti, or your banking app.
                     </p>
                   </>
                 ) : (
@@ -418,16 +491,17 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
                       Payment QR Not Set Yet
                     </p>
                     <p className="mt-1 text-xs text-slate-400">
-                      Admin: set <code className="text-amber-300">qr_image_url</code>{" "}
-                      inside <code className="text-amber-300">/admin</code> settings.
+                      Admin: set{" "}
+                      <code className="text-amber-300">qr_image_url</code> in{" "}
+                      <code className="text-amber-300">/admin</code>.
                     </p>
                   </div>
                 )}
 
                 {selectedPackage && (
-                  <div className="mt-4 flex w-full items-center justify-between rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-4 py-2.5">
+                  <div className="mt-4 flex w-full items-center justify-between rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-4 py-3">
                     <span className="text-xs font-medium text-emerald-200">
-                      Amount to Pay ({selectedPackage.name})
+                      Pay Exact ({selectedPackage.name})
                     </span>
                     <span className="font-display text-lg font-bold tabular-nums text-emerald-300">
                       {formatNpr(selectedPackage.price_npr)}
@@ -440,14 +514,14 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
 
           {/* Right Column: Checkout Details Form */}
           <div className="lg:col-span-7">
-            <div className="rounded-3xl border border-white/10 bg-[#0f121b]/90 p-5 shadow-xl shadow-black/40 backdrop-blur sm:p-6">
-              <div className="mb-5">
-                <h2 className="font-display text-lg font-semibold text-white">
+            <div className="glass-card rounded-3xl p-5 sm:p-7">
+              <div className="mb-6">
+                <h2 className="font-display text-xl font-bold text-white">
                   3. Confirm Your Payment
                 </h2>
                 <p className="mt-1 text-xs text-slate-400 sm:text-sm">
-                  Enter your details and payment reference so we can approve and
-                  start your timer right away.
+                  Fill in your payment reference so we can approve and launch
+                  your game right away.
                 </p>
               </div>
 
@@ -456,72 +530,81 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
                   <div>
                     <label
                       htmlFor="player_name"
-                      className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-slate-300"
+                      className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-slate-300"
                     >
                       Player Name *
                     </label>
-                    <input
-                      id="player_name"
-                      name="player_name"
-                      type="text"
-                      required
-                      maxLength={80}
-                      value={playerName}
-                      onChange={(e) => setPlayerName(e.target.value)}
-                      placeholder="e.g. Aarav Shrestha"
-                      className="h-12 w-full rounded-xl border border-white/15 bg-slate-950/80 px-4 text-sm text-white placeholder-slate-500 outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20"
-                    />
+                    <div className="relative">
+                      <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                      <input
+                        id="player_name"
+                        name="player_name"
+                        type="text"
+                        required
+                        maxLength={80}
+                        value={playerName}
+                        onChange={(e) => setPlayerName(e.target.value)}
+                        placeholder="e.g. Aarav Shrestha"
+                        className="h-12 w-full rounded-xl border border-white/12 bg-black/45 pl-10 pr-4 text-sm text-white placeholder-slate-500 outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20"
+                      />
+                    </div>
                   </div>
 
                   <div>
                     <label
                       htmlFor="player_phone"
-                      className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-slate-300"
+                      className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-slate-300"
                     >
                       Phone Number *
                     </label>
-                    <input
-                      id="player_phone"
-                      name="player_phone"
-                      type="tel"
-                      inputMode="tel"
-                      required
-                      maxLength={25}
-                      value={playerPhone}
-                      onChange={(e) => setPlayerPhone(e.target.value)}
-                      placeholder="e.g. 98XXXXXXXX"
-                      className="h-12 w-full rounded-xl border border-white/15 bg-slate-950/80 px-4 text-sm text-white placeholder-slate-500 outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20"
-                    />
+                    <div className="relative">
+                      <Phone className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                      <input
+                        id="player_phone"
+                        name="player_phone"
+                        type="tel"
+                        inputMode="tel"
+                        required
+                        maxLength={25}
+                        value={playerPhone}
+                        onChange={(e) => setPlayerPhone(e.target.value)}
+                        placeholder="e.g. 98XXXXXXXX"
+                        className="h-12 w-full rounded-xl border border-white/12 bg-black/45 pl-10 pr-4 text-sm text-white placeholder-slate-500 outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20"
+                      />
+                    </div>
                   </div>
                 </div>
 
                 <div>
                   <label
                     htmlFor="transaction_id"
-                    className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-slate-300"
+                    className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-slate-300"
                   >
                     Transaction ID / Reference Code *
                   </label>
-                  <input
-                    id="transaction_id"
-                    name="transaction_id"
-                    type="text"
-                    required
-                    maxLength={100}
-                    value={transactionId}
-                    onChange={(e) => setTransactionId(e.target.value)}
-                    placeholder="e.g. 0009X8Y7Z or Fonepay PRN"
-                    className="h-12 w-full rounded-xl border border-white/15 bg-slate-950/80 px-4 font-mono text-sm text-white placeholder-slate-500 outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20"
-                  />
+                  <div className="relative">
+                    <Hash className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                    <input
+                      id="transaction_id"
+                      name="transaction_id"
+                      type="text"
+                      required
+                      maxLength={100}
+                      value={transactionId}
+                      onChange={(e) => setTransactionId(e.target.value)}
+                      placeholder="e.g. 0009X8Y7Z or Fonepay PRN"
+                      className="h-12 w-full rounded-xl border border-white/12 bg-black/45 pl-10 pr-4 font-mono text-sm text-white placeholder-slate-500 outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20"
+                    />
+                  </div>
                   <p className="mt-1.5 text-[11px] text-slate-400">
-                    Found in your eSewa / Fonepay receipt under Reference Code or
-                    Transaction ID.
+                    Copy the Reference Code or Transaction ID from your eSewa /
+                    Fonepay receipt.
                   </p>
                 </div>
 
                 {/* Screenshot Upload */}
                 <div>
-                  <label className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-slate-300">
+                  <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-slate-300">
                     Payment Screenshot{" "}
                     <span className="font-normal normal-case text-slate-500">
                       (optional, speeds up approval)
@@ -539,14 +622,14 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
                   />
 
                   {screenshotPreview ? (
-                    <div className="flex items-center gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-3">
+                    <div className="flex items-center gap-3.5 rounded-2xl border border-emerald-400/35 bg-emerald-500/10 p-3">
                       <img
                         src={screenshotPreview}
                         alt="Payment proof preview"
                         className="h-20 w-20 rounded-xl border border-white/10 object-cover"
                       />
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium text-white">
+                        <p className="truncate text-sm font-semibold text-white">
                           {screenshotFile?.name}
                         </p>
                         <p className="mt-0.5 text-xs text-slate-400">
@@ -557,7 +640,7 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
                         <button
                           type="button"
                           onClick={() => fileInputRef.current?.click()}
-                          className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-cyan-300 hover:text-cyan-200"
+                          className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-cyan-300 hover:text-cyan-200"
                         >
                           <Upload className="h-3 w-3" />
                           Change image
@@ -566,7 +649,7 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
                       <button
                         type="button"
                         onClick={clearScreenshot}
-                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-slate-900 text-slate-400 transition hover:border-rose-500/40 hover:text-rose-300"
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-black/50 text-slate-400 transition hover:border-rose-500/40 hover:text-rose-300"
                         aria-label="Remove screenshot"
                       >
                         <X className="h-4 w-4" />
@@ -576,12 +659,12 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="flex w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-white/20 bg-slate-950/60 px-4 py-7 text-center transition hover:border-emerald-400/50 hover:bg-emerald-500/5 active:scale-[0.99]"
+                      className="group flex w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-white/20 bg-black/35 px-4 py-8 text-center transition hover:border-emerald-400/50 hover:bg-emerald-500/5 active:scale-[0.99]"
                     >
-                      <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/5 text-emerald-400">
+                      <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-emerald-300 transition group-hover:scale-105 group-hover:bg-emerald-500/15">
                         <ImagePlus className="h-5 w-5" />
                       </div>
-                      <span className="text-sm font-medium text-slate-200">
+                      <span className="text-sm font-semibold text-slate-200">
                         Tap to upload payment screenshot
                       </span>
                       <span className="text-xs text-slate-500">
@@ -593,8 +676,8 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
 
                 {/* PC Notice when In Use or Offline */}
                 {pcStatus === "in_use" && (
-                  <div className="flex items-start gap-2.5 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs leading-relaxed text-amber-200">
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+                  <div className="flex items-start gap-2.5 rounded-2xl border border-amber-400/30 bg-amber-500/10 p-3.5 text-xs leading-relaxed text-amber-200">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
                     <span>
                       The PC is currently in use. You can still submit your
                       booking now — admin will approve your timer as soon as the
@@ -604,8 +687,8 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
                 )}
 
                 {pcStatus === "offline" && (
-                  <div className="flex items-start gap-2.5 rounded-2xl border border-rose-500/25 bg-rose-500/10 p-3.5 text-xs leading-relaxed text-rose-200">
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+                  <div className="flex items-start gap-2.5 rounded-2xl border border-rose-400/25 bg-rose-500/10 p-3.5 text-xs leading-relaxed text-rose-200">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" />
                     <span>
                       The gaming PC appears offline right now. Your booking can
                       still be queued for when it comes online.
@@ -614,14 +697,14 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
                 )}
 
                 {submitError && (
-                  <div className="flex items-start gap-2.5 rounded-2xl border border-rose-500/40 bg-rose-500/15 p-3.5 text-sm text-rose-200">
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+                  <div className="flex items-start gap-2.5 rounded-2xl border border-rose-400/40 bg-rose-500/15 p-3.5 text-sm text-rose-200">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" />
                     <span>{submitError}</span>
                   </div>
                 )}
 
                 {/* Order Summary & Submit */}
-                <div className="rounded-2xl border border-white/10 bg-slate-950/70 p-4">
+                <div className="rounded-2xl border border-white/10 bg-black/45 p-4">
                   <div className="flex items-center justify-between text-sm">
                     <span className="text-slate-400">Selected Pack</span>
                     <span className="font-semibold text-white">
@@ -632,12 +715,14 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
                         : "—"}
                     </span>
                   </div>
-                  <div className="mt-2 flex items-center justify-between border-t border-white/10 pt-2.5">
+                  <div className="mt-2.5 flex items-center justify-between border-t border-white/10 pt-3">
                     <span className="text-sm font-medium text-slate-300">
                       Total Paid
                     </span>
-                    <span className="font-display text-2xl font-bold tabular-nums text-emerald-400">
-                      {selectedPackage ? formatNpr(selectedPackage.price_npr) : "Rs 0"}
+                    <span className="font-display text-2xl font-bold tabular-nums text-emerald-300">
+                      {selectedPackage
+                        ? formatNpr(selectedPackage.price_npr)
+                        : "Rs 0"}
                     </span>
                   </div>
                 </div>
@@ -645,7 +730,7 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
                 <button
                   type="submit"
                   disabled={submitting || !selectedPackage}
-                  className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-emerald-400 to-cyan-400 font-display text-base font-bold text-slate-950 shadow-lg shadow-emerald-500/25 transition hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="btn-primary-gradient flex h-14 w-full items-center justify-center gap-2 rounded-2xl font-display text-base font-bold transition active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {submitting ? (
                     <>
@@ -661,8 +746,8 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
                 </button>
 
                 <p className="text-center text-[11px] text-slate-500">
-                  After submitting, stay on the waiting screen. Your game launches
-                  automatically once approved.
+                  Stay on the next page after submitting — your game opens
+                  automatically when approved.
                 </p>
               </div>
             </div>
@@ -670,14 +755,17 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
         </form>
       </main>
 
-      <footer className="border-t border-white/10 bg-[#07080d]/80 py-5">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-4 text-xs text-slate-500 sm:px-6">
-          <span>CloudRig.np — Instant Mobile-Browser PC Gaming</span>
+      <footer className="border-t border-white/[0.07] bg-[#05070c]/85 py-6">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 text-xs text-slate-500 sm:px-6">
+          <div className="flex items-center gap-2">
+            <Gamepad2 className="h-4 w-4 text-emerald-400" />
+            <span>CloudRig.np — Instant Mobile-Browser PC Gaming</span>
+          </div>
           <Link
             href="/admin"
-            className="text-slate-500 transition hover:text-slate-300"
+            className="font-medium text-slate-400 transition hover:text-emerald-300"
           >
-            Admin Portal
+            Admin Portal →
           </Link>
         </div>
       </footer>
@@ -685,35 +773,36 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
       {/* Enlarged QR Modal */}
       {qrModalOpen && qrImageUrl && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-md"
           onClick={() => setQrModalOpen(false)}
         >
           <div
-            className="relative w-full max-w-sm rounded-3xl border border-white/15 bg-slate-900 p-5 text-center shadow-2xl"
+            className="glass-card relative w-full max-w-sm rounded-3xl p-6 text-center"
             onClick={(e) => e.stopPropagation()}
           >
             <button
               type="button"
               onClick={() => setQrModalOpen(false)}
-              className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-slate-200 transition hover:bg-white/20"
+              className="absolute right-3.5 top-3.5 flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-slate-200 transition hover:bg-white/20"
               aria-label="Close QR modal"
             >
               <X className="h-5 w-5" />
             </button>
-            <h3 className="font-display text-lg font-bold text-white">
-              Scan to Pay {selectedPackage ? formatNpr(selectedPackage.price_npr) : ""}
+            <h3 className="font-display text-xl font-bold text-white">
+              Scan to Pay{" "}
+              {selectedPackage ? formatNpr(selectedPackage.price_npr) : ""}
             </h3>
             <p className="mt-1 text-xs text-slate-400">
-              eSewa / Fonepay / Mobile Banking
+              eSewa / Fonepay / Khalti / Mobile Banking
             </p>
-            <div className="mx-auto mt-4 inline-block rounded-2xl bg-white p-3">
+            <div className="mx-auto mt-5 inline-block rounded-2xl bg-white p-3.5 shadow-2xl">
               <img
                 src={qrImageUrl}
                 alt="Payment QR Code Full Size"
                 className="h-64 w-64 object-contain sm:h-72 sm:w-72"
               />
             </div>
-            <p className="mt-3 text-xs text-slate-400">
+            <p className="mt-4 text-xs text-slate-400">
               Take a screenshot to scan from your payment app if you are on the
               same phone.
             </p>

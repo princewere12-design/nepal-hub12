@@ -3,38 +3,65 @@
 ; Run inside the Windows guest account (e.g., GameGuest) via Startup folder.
 ;
 ; Blocks escape hotkeys so players cannot leave the game to the Windows desktop:
-;   - Left Win / Right Win (including Win+* shortcuts)
-;   - Alt+Tab, Alt+Esc, Alt+F4
-;   - Ctrl+Shift+Esc (Task Manager), Ctrl+Esc (Start Menu)
+;   - Left Win / Right Win (including Win+* shortcuts) & AppsKey
+;   - Alt+Tab, Alt+Shift+Tab, Alt+Esc, Alt+Shift+Esc, Alt+F4, Alt+Space
+;   - Ctrl+Shift+Esc (Task Manager), Ctrl+Esc (Start Menu), Ctrl+Alt+Tab/Esc/Space
 ;
-; Secret Admin Exit Hotkey: Ctrl + Alt + Shift + F12
+; Admin Toggle Shortcut (Lock <-> Normal Mode): Ctrl + L
+; Admin Quit Shortcut:                           Ctrl + Alt + L
+; (Avoids Ctrl+Alt+Shift+Q, which is Moonlight's Quit Session hotkey.)
 ; ============================================================================
 
 #Requires AutoHotkey v2.0
 #SingleInstance Force
+#UseHook true
 Persistent(true)
+SendMode("Input")
 
 ; Keep the script hidden from accidental clicks
 A_IconHidden := true
 
-; Block Left and Right Windows keys (prevents Start Menu, Win+R, Win+E, Win+D, etc.)
-*LWin::return
-*RWin::return
+global IsLocked := true
 
-; Block common Windows escape / switching / close shortcuts
-!Tab::return      ; Alt + Tab
-!+Tab::return     ; Alt + Shift + Tab
-!Esc::return      ; Alt + Esc
-!+Esc::return     ; Alt + Shift + Esc
-!F4::return       ; Alt + F4 (close game/window)
-^+Esc::return     ; Ctrl + Shift + Esc (Task Manager)
-^Esc::return      ; Ctrl + Esc (Start Menu)
+; Toggle Lock <-> Normal Mode: Ctrl + L
+^l:: {
+    global IsLocked
+    IsLocked := !IsLocked
+    if IsLocked {
+        SoundBeep(1175, 100)
+        SoundBeep(880, 140)
+        ToolTip("LOCKED — Escape shortcuts disabled. (Ctrl+L to unlock)")
+    } else {
+        SoundBeep(880, 100)
+        SoundBeep(1175, 140)
+        ToolTip("NORMAL MODE — All shortcuts restored. (Ctrl+L to re-lock)")
+    }
+    SetTimer(() => ToolTip(), -2200)
+}
 
-; Secret Admin Maintenance Exit: Ctrl + Alt + Shift + F12
-^+!F12:: {
-    SoundBeep(880, 120)
-    ToolTip("Admin unlock detected — lockdown.ahk exiting.")
-    Sleep(800)
+; Clean Exit: Ctrl + Alt + L
+^!l:: {
+    SoundBeep(660, 120)
+    ToolTip("Admin quit detected — lockdown.ahk exiting.")
+    Sleep(500)
     ToolTip()
     ExitApp()
 }
+
+; Block Windows & escape shortcuts ONLY when IsLocked is true
+#HotIf IsLocked
+*LWin::return
+*RWin::return
+*AppsKey::return
+*!Tab::return
+*!+Tab::return
+*!Esc::return
+*!+Esc::return
+*!F4::return
+*!Space::return
+^Esc::return
+^+Esc::return
+^!Tab::return
+^!Esc::return
+^!Space::return
+#HotIf

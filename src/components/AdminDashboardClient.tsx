@@ -3,12 +3,15 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  Activity,
   AlertCircle,
   Check,
   CheckCircle2,
   Clock,
+  Copy,
   ExternalLink,
   Eye,
+  EyeOff,
   Gamepad2,
   Image as ImageIcon,
   Loader2,
@@ -23,6 +26,8 @@ import {
   Square,
   Timer,
   Wallet,
+  Wifi,
+  WifiOff,
   X,
   XCircle,
 } from "lucide-react";
@@ -39,6 +44,7 @@ import type {
   AdminSessionView,
   PackageRow,
 } from "@/lib/types";
+import type { StreamProbeResult } from "@/lib/stream-probe";
 
 interface AdminDashboardClientProps {
   initialAuthenticated: boolean;
@@ -68,6 +74,7 @@ export function AdminDashboardClient({
 }: AdminDashboardClientProps) {
   const [authenticated, setAuthenticated] = useState(initialAuthenticated);
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
 
@@ -86,6 +93,10 @@ export function AdminDashboardClient({
   const [qrUrlDraft, setQrUrlDraft] = useState("");
   const [settingsDirty, setSettingsDirty] = useState(false);
   const [savingConfig, setSavingConfig] = useState(false);
+  const [testingStream, setTestingStream] = useState(false);
+  const [streamTestResult, setStreamTestResult] =
+    useState<StreamProbeResult | null>(null);
+  const [copiedTxnId, setCopiedTxnId] = useState<string | null>(null);
 
   // Package edit state
   const [editingPackages, setEditingPackages] = useState<Record<string, PackageRow>>({});
@@ -243,8 +254,54 @@ export function AdminDashboardClient({
     );
     if (ok) {
       setSettingsDirty(false);
+      setStreamTestResult(null);
     }
     setSavingConfig(false);
+  };
+
+  const handleTestStreamUrl = async () => {
+    const candidate = streamUrlDraft.trim();
+    if (!candidate) {
+      showToast("error", "Enter a Stream URL first.");
+      return;
+    }
+    setTestingStream(true);
+    setStreamTestResult(null);
+    try {
+      const res = await fetch("/api/admin/stream-check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ stream_url: candidate }),
+      });
+      if (res.status === 401) {
+        setAuthenticated(false);
+        return;
+      }
+      const payload = (await res.json()) as StreamProbeResult & { error?: string };
+      if (!res.ok) {
+        throw new Error(payload.error || "Could not test URL.");
+      }
+      setStreamTestResult(payload);
+    } catch (err) {
+      setStreamTestResult({
+        reachable: false,
+        frame_blocked: false,
+        status: null,
+        reason: err instanceof Error ? err.message : "Test failed.",
+      });
+    } finally {
+      setTestingStream(false);
+    }
+  };
+
+  const handleCopyTxn = async (txn: string) => {
+    try {
+      await navigator.clipboard.writeText(txn);
+      setCopiedTxnId(txn);
+      window.setTimeout(() => setCopiedTxnId((v) => (v === txn ? null : v)), 1500);
+    } catch {
+      // ignore
+    }
   };
 
   const handleSavePackage = async (pkgId: string) => {
@@ -301,9 +358,9 @@ export function AdminDashboardClient({
   if (!authenticated) {
     return (
       <div className="gaming-grid-bg flex min-h-[100dvh] items-center justify-center px-4">
-        <div className="w-full max-w-sm rounded-3xl border border-white/10 bg-[#0f121b]/95 p-7 shadow-2xl shadow-black/60 backdrop-blur">
+        <div className="glass-card w-full max-w-sm rounded-3xl p-7">
           <div className="flex flex-col items-center text-center">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400 to-cyan-500 text-slate-950 shadow-lg shadow-emerald-500/20">
+            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400 via-teal-400 to-cyan-500 text-slate-950 shadow-lg shadow-emerald-500/25">
               <Shield className="h-7 w-7" />
             </div>
             <h1 className="mt-4 font-display text-2xl font-bold text-white">
@@ -318,7 +375,7 @@ export function AdminDashboardClient({
             <div>
               <label
                 htmlFor="admin-password"
-                className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-slate-300"
+                className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-300"
               >
                 Admin Password
               </label>
@@ -326,14 +383,26 @@ export function AdminDashboardClient({
                 <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
                 <input
                   id="admin-password"
-                  type="password"
+                  type={showPassword ? "text" : "password"}
                   required
                   autoFocus
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••••••"
-                  className="h-12 w-full rounded-xl border border-white/15 bg-slate-950/80 pl-10 pr-4 text-sm text-white placeholder-slate-500 outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20"
+                  className="h-12 w-full rounded-xl border border-white/15 bg-black/45 pl-10 pr-11 text-sm text-white placeholder-slate-500 outline-none focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/20"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-slate-400 transition hover:bg-white/10 hover:text-white"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
               </div>
             </div>
 
@@ -347,7 +416,7 @@ export function AdminDashboardClient({
             <button
               type="submit"
               disabled={loginLoading}
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 font-display text-sm font-bold text-slate-950 transition hover:brightness-110 disabled:opacity-60"
+              className="btn-primary-gradient flex h-12 w-full items-center justify-center gap-2 rounded-xl font-display text-sm font-bold transition disabled:opacity-60"
             >
               {loginLoading ? (
                 <>
@@ -363,7 +432,7 @@ export function AdminDashboardClient({
           <div className="mt-5 text-center">
             <Link
               href="/"
-              className="text-xs text-slate-500 transition hover:text-slate-300"
+              className="text-xs text-slate-400 transition hover:text-emerald-300"
             >
               ← Back to Player Storefront
             </Link>
@@ -389,9 +458,9 @@ export function AdminDashboardClient({
     : 0;
 
   return (
-    <div className="min-h-[100dvh] bg-[#07080d] text-slate-100">
+    <div className="gaming-grid-bg min-h-[100dvh] text-slate-100">
       {/* Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#07080d]/90 backdrop-blur-xl">
+      <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-[#05070c]/85 backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-cyan-500 text-slate-950">
@@ -481,43 +550,62 @@ export function AdminDashboardClient({
           <>
             {/* KPI Summary Cards */}
             <section className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-              <div className="rounded-2xl border border-white/10 bg-[#0f121b] p-4">
-                <p className="text-xs font-medium text-slate-400">
-                  Pending Approvals
-                </p>
-                <p className="mt-1.5 font-display text-3xl font-bold tabular-nums text-amber-300">
+              <div className="glass-card rounded-2xl p-4 sm:p-5">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-medium text-slate-400">
+                    Pending Approvals
+                  </p>
+                  <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-500/15 text-amber-300">
+                    <Clock className="h-4 w-4" />
+                  </span>
+                </div>
+                <p className="mt-2 font-display text-3xl font-bold tabular-nums text-amber-300">
                   {data?.stats.pending_count ?? 0}
                 </p>
               </div>
-              <div className="rounded-2xl border border-white/10 bg-[#0f121b] p-4">
-                <p className="text-xs font-medium text-slate-400">
-                  Active Session
-                </p>
-                <p className="mt-1.5 font-display text-2xl font-bold tabular-nums text-emerald-300 sm:text-3xl">
+              <div className="glass-card rounded-2xl p-4 sm:p-5">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-medium text-slate-400">
+                    Active Session
+                  </p>
+                  <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-300">
+                    <Activity className="h-4 w-4" />
+                  </span>
+                </div>
+                <p className="mt-2 font-display text-2xl font-bold tabular-nums text-emerald-300 sm:text-3xl">
                   {activeSession ? formatCountdownMMSS(activeRemaining) : "Idle"}
                 </p>
               </div>
-              <div className="rounded-2xl border border-white/10 bg-[#0f121b] p-4">
-                <p className="flex items-center gap-1.5 text-xs font-medium text-slate-400">
-                  <Wallet className="h-3.5 w-3.5 text-cyan-400" />
-                  Today Revenue
-                </p>
-                <p className="mt-1.5 font-display text-2xl font-bold tabular-nums text-white sm:text-3xl">
+              <div className="glass-card rounded-2xl p-4 sm:p-5">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-medium text-slate-400">
+                    Today Revenue
+                  </p>
+                  <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-300">
+                    <Wallet className="h-4 w-4" />
+                  </span>
+                </div>
+                <p className="mt-2 font-display text-2xl font-bold tabular-nums text-white sm:text-3xl">
                   {formatNpr(data?.stats.today_revenue_npr ?? 0)}
                 </p>
               </div>
-              <div className="rounded-2xl border border-white/10 bg-[#0f121b] p-4">
-                <p className="text-xs font-medium text-slate-400">
-                  Completed Today
-                </p>
-                <p className="mt-1.5 font-display text-3xl font-bold tabular-nums text-cyan-300">
+              <div className="glass-card rounded-2xl p-4 sm:p-5">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-medium text-slate-400">
+                    Completed Today
+                  </p>
+                  <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/10 text-cyan-200">
+                    <CheckCircle2 className="h-4 w-4" />
+                  </span>
+                </div>
+                <p className="mt-2 font-display text-3xl font-bold tabular-nums text-cyan-300">
                   {data?.stats.completed_today_count ?? 0}
                 </p>
               </div>
             </section>
 
             {/* Active Session Control Panel */}
-            <section className="rounded-3xl border border-white/10 bg-[#0f121b] p-5 sm:p-6">
+            <section className="glass-card rounded-3xl p-5 sm:p-6">
               <div className="mb-4 flex items-center justify-between">
                 <h2 className="flex items-center gap-2 font-display text-lg font-bold text-white">
                   <Timer className="h-5 w-5 text-emerald-400" />
@@ -660,7 +748,7 @@ export function AdminDashboardClient({
             </section>
 
             {/* Pending Bookings Queue */}
-            <section className="rounded-3xl border border-white/10 bg-[#0f121b] p-5 sm:p-6">
+            <section className="glass-card rounded-3xl p-5 sm:p-6">
               <div className="mb-4 flex items-center justify-between gap-2">
                 <h2 className="font-display text-lg font-bold text-white">
                   Pending Bookings Queue
@@ -705,9 +793,19 @@ export function AdminDashboardClient({
                               formatDurationLabel(booking.duration_minutes)}{" "}
                             ({booking.duration_minutes}m)
                           </span>
-                          <span className="rounded-lg border border-cyan-500/25 bg-cyan-500/10 px-2.5 py-1 font-mono text-cyan-200">
+                          <button
+                            type="button"
+                            onClick={() => void handleCopyTxn(booking.transaction_id)}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-cyan-500/25 bg-cyan-500/10 px-2.5 py-1 font-mono text-cyan-200 transition hover:bg-cyan-500/20"
+                            title="Copy transaction ID"
+                          >
                             Txn: {booking.transaction_id}
-                          </span>
+                            {copiedTxnId === booking.transaction_id ? (
+                              <Check className="h-3 w-3 text-emerald-300" />
+                            ) : (
+                              <Copy className="h-3 w-3 opacity-70" />
+                            )}
+                          </button>
                         </div>
 
                         {booking.screenshot_signed_url ? (
@@ -794,7 +892,7 @@ export function AdminDashboardClient({
               {/* Stream & QR Config */}
               <form
                 onSubmit={handleSaveConfig}
-                className="space-y-4 rounded-3xl border border-white/10 bg-[#0f121b] p-5 sm:p-6 lg:col-span-5"
+                className="glass-card space-y-4 rounded-3xl p-5 sm:p-6 lg:col-span-5"
               >
                 <div className="flex items-center gap-2">
                   <Settings className="h-5 w-5 text-cyan-400" />
@@ -806,24 +904,63 @@ export function AdminDashboardClient({
                 <div>
                   <label
                     htmlFor="stream_url"
-                    className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-slate-300"
+                    className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-300"
                   >
                     WebRTC Stream URL (HTTPS)
                   </label>
-                  <input
-                    id="stream_url"
-                    type="url"
-                    value={streamUrlDraft}
-                    onChange={(e) => {
-                      setStreamUrlDraft(e.target.value);
-                      setSettingsDirty(true);
-                    }}
-                    placeholder="https://stream.yourdomain.com"
-                    className="h-11 w-full rounded-xl border border-white/15 bg-slate-950/80 px-3.5 font-mono text-xs text-white placeholder-slate-500 outline-none focus:border-emerald-400"
-                  />
-                  <p className="mt-1 text-[11px] text-slate-500">
-                    Your Cloudflare Tunnel HTTPS URL serving moonlight-web. Only
-                    exposed to approved active players.
+                  <div className="flex gap-2">
+                    <input
+                      id="stream_url"
+                      type="url"
+                      value={streamUrlDraft}
+                      onChange={(e) => {
+                        setStreamUrlDraft(e.target.value);
+                        setSettingsDirty(true);
+                        setStreamTestResult(null);
+                      }}
+                      placeholder="https://stream.yourdomain.com"
+                      className="h-11 min-w-0 flex-1 rounded-xl border border-white/15 bg-black/45 px-3.5 font-mono text-xs text-white placeholder-slate-500 outline-none focus:border-emerald-400"
+                    />
+                    <button
+                      type="button"
+                      disabled={testingStream || !streamUrlDraft.trim()}
+                      onClick={() => void handleTestStreamUrl()}
+                      className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl border border-cyan-400/35 bg-cyan-500/12 px-3 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/20 disabled:opacity-40"
+                    >
+                      {testingStream ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Wifi className="h-3.5 w-3.5" />
+                      )}
+                      Test
+                    </button>
+                  </div>
+
+                  {streamTestResult && (
+                    <div
+                      className={`mt-2 flex items-start gap-2 rounded-xl border px-3 py-2 text-xs ${
+                        streamTestResult.reachable && !streamTestResult.frame_blocked
+                          ? "border-emerald-400/35 bg-emerald-500/12 text-emerald-200"
+                          : "border-rose-400/35 bg-rose-500/12 text-rose-200"
+                      }`}
+                    >
+                      {streamTestResult.reachable && !streamTestResult.frame_blocked ? (
+                        <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-300" />
+                      ) : (
+                        <WifiOff className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-300" />
+                      )}
+                      <span>
+                        {streamTestResult.reachable && !streamTestResult.frame_blocked
+                          ? `Stream is live & embeddable (HTTP ${streamTestResult.status ?? "OK"}).`
+                          : streamTestResult.reason || "Stream URL is unreachable."}
+                      </span>
+                    </div>
+                  )}
+
+                  <p className="mt-1.5 text-[11px] text-slate-400">
+                    Your Cloudflare Tunnel HTTPS URL serving moonlight-web. Click{" "}
+                    <strong>Test</strong> before approving players to avoid a blank
+                    stream screen.
                   </p>
                 </div>
 
@@ -883,7 +1020,7 @@ export function AdminDashboardClient({
               </form>
 
               {/* Packages Editor */}
-              <div className="space-y-4 rounded-3xl border border-white/10 bg-[#0f121b] p-5 sm:p-6 lg:col-span-7">
+              <div className="glass-card space-y-4 rounded-3xl p-5 sm:p-6 lg:col-span-7">
                 <h2 className="font-display text-lg font-bold text-white">
                   Packages & Pricing (NPR)
                 </h2>
@@ -1051,7 +1188,7 @@ export function AdminDashboardClient({
             </section>
 
             {/* Recent History Table */}
-            <section className="rounded-3xl border border-white/10 bg-[#0f121b] p-5 sm:p-6">
+            <section className="glass-card rounded-3xl p-5 sm:p-6">
               <h2 className="mb-4 font-display text-lg font-bold text-white">
                 Recent Sessions History
               </h2>
