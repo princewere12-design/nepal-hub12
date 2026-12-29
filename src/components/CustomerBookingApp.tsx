@@ -25,6 +25,7 @@ import {
   Zap,
 } from "lucide-react";
 import { StatusBadge } from "./StatusBadge";
+import { LiveGamingActivity } from "./LiveGamingActivity";
 import { formatDurationLabel, formatNpr } from "@/lib/format";
 import type { PackageRow, PcStatus, PublicStatusResponse } from "@/lib/types";
 
@@ -241,6 +242,18 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
               />
             )}
             <Link
+              href="/book"
+              className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/20"
+            >
+              Book Time
+            </Link>
+            <Link
+              href="/login"
+              className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-white/20 hover:bg-white/10 hover:text-white"
+            >
+              Sign In
+            </Link>
+            <Link
               href="/admin"
               className="hidden rounded-xl border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-slate-300 transition hover:border-white/20 hover:bg-white/10 hover:text-white sm:inline-flex"
             >
@@ -275,6 +288,18 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
               status={pcStatus}
               remainingSeconds={remainingSeconds}
             />
+            <Link
+              href="/book"
+              className="inline-flex h-10 items-center gap-2 rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 px-5 font-display text-xs font-bold uppercase tracking-wide text-slate-950 shadow-lg shadow-emerald-500/25 transition hover:brightness-110"
+            >
+              BOOK YOUR GAMING TIME
+            </Link>
+            <Link
+              href="/login"
+              className="inline-flex h-10 items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 text-xs font-semibold text-white transition hover:bg-white/10"
+            >
+              Continue with Google / Login
+            </Link>
           </div>
 
           {statusError && (
@@ -299,6 +324,9 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
             ))}
           </div>
         </section>
+
+        {/* Real-Time Live Gaming Activity & PC Availability */}
+        <LiveGamingActivity />
 
         {/* How it works 3-step cards */}
         <section className="mb-8 grid grid-cols-3 gap-2.5 sm:mb-10 sm:gap-4">

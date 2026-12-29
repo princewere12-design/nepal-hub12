@@ -6,6 +6,10 @@ import {
   getSystemConfig,
   syncExpiredSessions,
 } from "@/lib/session-utils";
+import {
+  isMissingRelationError,
+  runBookingMaintenance,
+} from "@/lib/bookings";
 import type { AgentStateResponse, SessionRow } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -33,13 +37,48 @@ export async function GET(request: NextRequest) {
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
 
-    // Auto-complete any active session whose end_time has passed
+    // Auto-complete any active legacy session whose end_time has passed
     const { expiredSessions, activeSession } = await syncExpiredSessions(
       supabase
     );
 
+    // Opportunistically maintain v2 bookings, reminders, and gaming_sessions
+    let v2Active: { id: string; session_end: string } | null = null;
+    let v2Ended: { id: string; session_end: string; session_status: string } | null = null;
+    try {
+      const probe = await supabase.from("gaming_sessions").select("id").limit(1);
+      if (!probe.error || !isMissingRelationError(probe.error)) {
+        await runBookingMaintenance(supabase);
+        const { data: activeGs } = await supabase
+          .from("gaming_sessions")
+          .select("id, session_end")
+          .eq("session_status", "active")
+          .gt("session_end", nowIso)
+          .order("session_start", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        v2Active = activeGs ?? null;
+
+        if (!v2Active && previousHeartbeatMs !== null && !Number.isNaN(previousHeartbeatMs)) {
+          const { data: endedGs } = await supabase
+            .from("gaming_sessions")
+            .select("id, session_end, session_status")
+            .in("session_status", ["completed", "force_stopped"])
+            .order("session_end", { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          if (endedGs && Date.parse(endedGs.session_end) > previousHeartbeatMs) {
+            v2Ended = endedGs;
+          }
+        }
+      }
+    } catch {
+      // Keep legacy agent endpoint rock-solid even before v2 migration runs
+    }
+
     // Update heartbeat and live PC status
-    const nextPcStatus = activeSession ? "in_use" : "available";
+    const hasAnyActive = Boolean(activeSession || v2Active);
+    const nextPcStatus = hasAnyActive ? "in_use" : "available";
     await supabase
       .from("system_config")
       .upsert(
@@ -68,11 +107,45 @@ export async function GET(request: NextRequest) {
       });
     }
 
+    if (v2Active) {
+      const remainingSeconds = getRemainingSeconds(v2Active.session_end, nowMs);
+      const payload: AgentStateResponse = {
+        status: "active",
+        session_id: v2Active.id,
+        end_time: v2Active.session_end,
+        remaining_seconds: remainingSeconds,
+        should_kill: false,
+        server_time: nowIso,
+      };
+      return NextResponse.json(payload, {
+        headers: { "Cache-Control": "no-store, max-age=0" },
+      });
+    }
+
     // Determine whether the Windows agent must terminate the game & lock now:
     // 1. An active session just expired on this request.
     let shouldKill = expiredSessions.length > 0;
     let status: AgentStateResponse["status"] = shouldKill ? "completed" : "idle";
     let endedSession: SessionRow | null = expiredSessions[0] ?? null;
+
+    if (!shouldKill && v2Ended) {
+      shouldKill = true;
+      status =
+        v2Ended.session_status === "force_stopped"
+          ? "force_stopped"
+          : "completed";
+      const payload: AgentStateResponse = {
+        status,
+        session_id: v2Ended.id,
+        end_time: v2Ended.session_end,
+        remaining_seconds: 0,
+        should_kill: true,
+        server_time: nowIso,
+      };
+      return NextResponse.json(payload, {
+        headers: { "Cache-Control": "no-store, max-age=0" },
+      });
+    }
 
     // 2. Or a session was force-stopped / completed since the agent's previous heartbeat
     if (!shouldKill && previousHeartbeatMs !== null && !Number.isNaN(previousHeartbeatMs)) {

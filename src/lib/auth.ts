@@ -100,7 +100,18 @@ export function verifyAdminSessionToken(token: string | undefined): boolean {
 export async function isAdminAuthenticated(): Promise<boolean> {
   const cookieStore = await cookies();
   const token = cookieStore.get(ADMIN_COOKIE_NAME)?.value;
-  return verifyAdminSessionToken(token);
+  if (verifyAdminSessionToken(token)) {
+    return true;
+  }
+
+  // Also allow authenticated users whose role in public.users is 'admin'
+  try {
+    const { getCurrentUser } = await import("./user-auth");
+    const user = await getCurrentUser();
+    return Boolean(user && user.role === "admin");
+  } catch {
+    return false;
+  }
 }
 
 export function attachAdminCookie(response: NextResponse, token: string): void {

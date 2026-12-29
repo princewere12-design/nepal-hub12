@@ -32,6 +32,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { StatusBadge } from "./StatusBadge";
+import { AdminBookingsPanel } from "./AdminBookingsPanel";
 import {
   formatCountdownMMSS,
   formatDateTimeShort,
@@ -1186,6 +1187,14 @@ export function AdminDashboardClient({
                 </form>
               </div>
             </section>
+
+            {/* SaaS Advance Bookings, Queue & Multi-PC Manager */}
+            <AdminBookingsPanel
+              onPreviewScreenshot={(url, title) => {
+                setPreviewUrl(url);
+                setPreviewTitle(title);
+              }}
+            />
 
             {/* Recent History Table */}
             <section className="glass-card rounded-3xl p-5 sm:p-6">
