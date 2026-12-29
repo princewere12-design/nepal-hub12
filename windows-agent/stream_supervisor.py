@@ -53,9 +53,14 @@ def setup_logger() -> logging.Logger:
     logger.handlers.clear()
     fmt = logging.Formatter("%(asctime)s [%(levelname)s] %(message)s", "%Y-%m-%d %H:%M:%S")
 
-    ch = logging.StreamHandler(sys.stdout)
-    ch.setFormatter(fmt)
-    logger.addHandler(ch)
+    # Under pythonw.exe, sys.stdout is None — only attach console handler when available
+    if sys.stdout is not None:
+        try:
+            ch = logging.StreamHandler(sys.stdout)
+            ch.setFormatter(fmt)
+            logger.addHandler(ch)
+        except Exception:
+            pass
 
     fh = RotatingFileHandler(LOG_PATH, maxBytes=2 * 1024 * 1024, backupCount=3, encoding="utf-8")
     fh.setFormatter(fmt)
@@ -318,10 +323,20 @@ def main() -> None:
             time.sleep(10)
     except KeyboardInterrupt:
         logger.info("Supervisor stopping...")
+    except Exception:
+        logger.exception("Supervisor loop encountered unexpected fatal error")
     finally:
         tunnel.stop()
         lock.close()
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as _exc:
+        try:
+            with open(LOG_PATH, "a", encoding="utf-8") as _f:
+                import traceback
+                _f.write(f"\nFATAL: {_exc}\n{traceback.format_exc()}\n")
+        except Exception:
+            pass
