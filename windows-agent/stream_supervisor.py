@@ -42,7 +42,17 @@ MOONLIGHT_DIR = Path(r"C:\moonlight-web\package")
 MOONLIGHT_EXE = MOONLIGHT_DIR / "web-server.exe"
 MOONLIGHT_PORT = 8080
 TUNNEL_URL_REGEX = re.compile(r"https://[a-z0-9-]+\.trycloudflare\.com")
+IGNORED_TUNNEL_HOSTS = {
+    "https://api.trycloudflare.com",
+    "https://www.trycloudflare.com",
+    "https://developers.trycloudflare.com",
+    "https://trycloudflare.com",
+}
 NAMED_CONFIG = Path.home() / ".cloudflared" / "config.yml"
+STATE_URL_PATH = BASE_DIR / "current_tunnel_url.txt"
+METRICS_READY_URL = "http://127.0.0.1:20241/ready"
+TUNNEL_GRACE_SECONDS = 90.0
+CONSECUTIVE_FAIL_LIMIT = 4  # require ~4 minutes of real failures before killing a healthy tunnel
 
 CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
 
@@ -122,11 +132,38 @@ def sync_stream_url_to_api(api_url: str, secret: str, stream_url: str, logger: l
     return False
 
 
-def is_url_reachable(url: str) -> bool:
+def is_cloudflared_ready() -> bool:
+    """Checks cloudflared's local /ready endpoint (immune to ISP DNS lag)."""
+    try:
+        res = requests.get(METRICS_READY_URL, timeout=4)
+        return res.status_code == 200
+    except requests.RequestException:
+        return False
+
+
+def is_url_reachable_via_doh_or_http(url: str) -> bool:
+    """First checks direct HTTP; if local DNS fails, falls back to Cloudflare DoH check."""
     try:
         res = requests.get(url, timeout=8, allow_redirects=True)
         return res.status_code < 500 and res.status_code != 404
     except requests.RequestException:
+        # Local ISP/Windows negative DNS cache often lies about fresh trycloudflare domains.
+        # Ask Cloudflare's own DNS-over-HTTPS whether the tunnel hostname actually exists.
+        try:
+            host = url.replace("https://", "").split("/")[0]
+            doh = requests.get(
+                "https://cloudflare-dns.com/dns-query",
+                params={"name": host, "type": "A"},
+                headers={"Accept": "application/dns-json"},
+                timeout=6,
+            )
+            if doh.ok:
+                data = doh.json()
+                answers = data.get("Answer") or []
+                if answers:
+                    return True
+        except Exception:
+            pass
         return False
 
 
@@ -138,27 +175,40 @@ class CloudflaredWatcher:
         self.proc: subprocess.Popen[str] | None = None
         self.current_url: str | None = None
         self.last_synced_url: str | None = None
+        self.started_at: float = 0.0
+        self.fail_streak: int = 0
         self.url_lock = threading.Lock()
         self.stop_event = threading.Event()
         self.named_mode = NAMED_CONFIG.exists()
 
     def _read_output(self, proc: subprocess.Popen[str]) -> None:
-        assert proc.stdout is not None
-        for line in proc.stdout:
-            if self.stop_event.is_set():
-                break
-            text = line.strip()
-            if not text:
-                continue
-            match = TUNNEL_URL_REGEX.search(text)
-            if match:
-                url = match.group(0)
-                with self.url_lock:
-                    self.current_url = url
-                self.logger.info("Detected Cloudflare tunnel URL: %s", url)
-                if sync_stream_url_to_api(self.api_url, self.secret, url, self.logger):
+        try:
+            assert proc.stdout is not None
+            for line in proc.stdout:
+                if self.stop_event.is_set() or proc is not self.proc:
+                    break
+                text = line.strip()
+                if not text:
+                    continue
+                match = TUNNEL_URL_REGEX.search(text)
+                if match:
+                    url = match.group(0).lower().rstrip("/")
+                    if url in IGNORED_TUNNEL_HOSTS:
+                        continue
                     with self.url_lock:
-                        self.last_synced_url = url
+                        if self.current_url == url:
+                            continue
+                        self.current_url = url
+                    self.logger.info("Detected Cloudflare tunnel URL: %s", url)
+                    try:
+                        STATE_URL_PATH.write_text(url + "\n", encoding="utf-8")
+                    except Exception:
+                        pass
+                    if sync_stream_url_to_api(self.api_url, self.secret, url, self.logger):
+                        with self.url_lock:
+                            self.last_synced_url = url
+        except Exception as exc:
+            self.logger.warning("cloudflared output reader stopped: %s", exc)
 
     def start(self) -> None:
         cf = find_cloudflared()
@@ -170,12 +220,22 @@ class CloudflaredWatcher:
             args = [cf, "tunnel", "run"]
             self.logger.info("Starting named Cloudflare tunnel using %s", NAMED_CONFIG)
         else:
-            args = [cf, "tunnel", "--url", f"http://127.0.0.1:{MOONLIGHT_PORT}", "--no-autoupdate"]
+            args = [
+                cf,
+                "tunnel",
+                "--url",
+                f"http://127.0.0.1:{MOONLIGHT_PORT}",
+                "--metrics",
+                "127.0.0.1:20241",
+                "--no-autoupdate",
+            ]
             self.logger.info("Starting Cloudflare quick tunnel for 127.0.0.1:%d", MOONLIGHT_PORT)
 
         with self.url_lock:
             self.current_url = None
             self.last_synced_url = None
+        self.started_at = time.monotonic()
+        self.fail_streak = 0
 
         self.proc = subprocess.Popen(
             args,
@@ -208,12 +268,43 @@ class CloudflaredWatcher:
                 with self.url_lock:
                     self.last_synced_url = url
 
-        if url and not is_url_reachable(url):
-            self.logger.warning("Active tunnel URL %s unreachable — checking again...", url)
-            time.sleep(4)
-            if not is_url_reachable(url):
-                self.logger.warning("Tunnel URL %s still unreachable — restarting cloudflared...", url)
-                self.restart()
+        # Give fresh quick tunnels ample time to register & propagate DNS
+        if (time.monotonic() - self.started_at) < TUNNEL_GRACE_SECONDS:
+            return
+
+        # Primary health signal: cloudflared's own /ready endpoint (no ISP DNS flakiness!)
+        ready = is_cloudflared_ready()
+        if ready and url:
+            # Verify via HTTP or Cloudflare DoH only if needed; never kill a healthy ready tunnel on 1 blip
+            if is_url_reachable_via_doh_or_http(url):
+                self.fail_streak = 0
+                return
+            self.fail_streak += 1
+            self.logger.warning(
+                "Tunnel %s failed external check (%d/%d) despite local ready=true",
+                url,
+                self.fail_streak,
+                CONSECUTIVE_FAIL_LIMIT,
+            )
+        elif not ready:
+            self.fail_streak += 1
+            self.logger.warning(
+                "cloudflared /ready returned not-ready (%d/%d)",
+                self.fail_streak,
+                CONSECUTIVE_FAIL_LIMIT,
+            )
+        else:
+            # No URL captured yet after grace period
+            self.fail_streak += 1
+            self.logger.warning(
+                "cloudflared running without detected URL (%d/%d)",
+                self.fail_streak,
+                CONSECUTIVE_FAIL_LIMIT,
+            )
+
+        if self.fail_streak >= CONSECUTIVE_FAIL_LIMIT:
+            self.logger.warning("Restarting cloudflared after %d consecutive failures...", self.fail_streak)
+            self.restart()
 
     def restart(self) -> None:
         if self.proc and self.proc.poll() is None:
