@@ -8,16 +8,20 @@
 
 :root {
   color-scheme: dark;
-  --bg-obsidian: #06040d;
-  --bg-surface: #0e0a1a;
-  --vice-pink: #ff2e93;
-  --vice-coral: #ff7a45;
-  --vice-cyan: #00e5ff;
-  --vice-violet: #7c3aed;
-  --border-subtle: rgba(255, 255, 255, 0.1);
+  --bg-obsidian: #08090d;
+  --bg-secondary: #11131a;
+  --accent-purple: #8b5cf6;
+  --accent-blue: #38bdf8;
+  --accent-green: #10b981;
+  --border-subtle: rgba(255, 255, 255, 0.09);
 }
 
-html,
+html {
+  scroll-behavior: smooth;
+  background-color: var(--bg-obsidian);
+  overflow-x: hidden;
+}
+
 body {
   background-color: var(--bg-obsidian);
   color: #f8fafc;
@@ -26,54 +30,81 @@ body {
   overflow-x: hidden;
 }
 
-/* Vice-City inspired midnight sunset atmosphere */
+/* Signature CloudRig Nepal obsidian atmosphere */
 .gaming-grid-bg {
-  background-color: #06040d;
+  background-color: #08090d;
   background-image:
-    radial-gradient(ellipse 85% 50% at 15% -5%, rgba(255, 46, 147, 0.22), transparent 62%),
-    radial-gradient(ellipse 75% 45% at 85% 0%, rgba(0, 229, 255, 0.16), transparent 60%),
-    radial-gradient(ellipse 60% 35% at 50% 45%, rgba(124, 58, 237, 0.11), transparent 70%),
-    linear-gradient(to right, rgba(255, 255, 255, 0.024) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.024) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 100% 100%, 42px 42px, 42px 42px;
+    radial-gradient(ellipse 80% 45% at 15% 0%, rgba(139, 92, 246, 0.14), transparent 62%),
+    radial-gradient(ellipse 70% 40% at 88% 8%, rgba(56, 189, 248, 0.11), transparent 60%),
+    radial-gradient(ellipse 65% 35% at 50% 60%, rgba(16, 185, 129, 0.07), transparent 70%);
 }
 
 .gaming-card,
 .glass-card {
   background: linear-gradient(
     180deg,
-    rgba(22, 14, 38, 0.88) 0%,
-    rgba(11, 8, 22, 0.94) 100%
+    rgba(20, 23, 34, 0.82) 0%,
+    rgba(13, 15, 22, 0.92) 100%
   );
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow:
     0 24px 60px -24px rgba(0, 0, 0, 0.85),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(18px);
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  backdrop-filter: blur(20px);
 }
 
 .gaming-card-hover {
-  transition: border-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+  transition: border-color 220ms ease, transform 220ms ease, box-shadow 220ms ease;
 }
 .gaming-card-hover:hover {
-  border-color: rgba(255, 46, 147, 0.45);
-  box-shadow: 0 18px 44px -18px rgba(255, 46, 147, 0.28);
+  border-color: rgba(139, 92, 246, 0.45);
+  box-shadow: 0 22px 50px -20px rgba(139, 92, 246, 0.25);
+  transform: translateY(-2px);
 }
 
-.vice-gradient-text {
-  background: linear-gradient(95deg, #ff7a45 0%, #ff2e93 48%, #00e5ff 100%);
+.brand-gradient-text {
+  background: linear-gradient(95deg, #c4b5fd 0%, #8b5cf6 35%, #38bdf8 72%, #34d399 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
 
-.vice-btn-primary {
-  background: linear-gradient(95deg, #ff2e93 0%, #ff6b4a 52%, #ffb347 100%);
-  color: #0b0614;
-  box-shadow: 0 14px 36px -10px rgba(255, 46, 147, 0.55);
+.brand-btn-primary {
+  background: linear-gradient(95deg, #8b5cf6 0%, #3b82f6 52%, #10b981 100%);
+  color: #ffffff;
+  box-shadow: 0 14px 36px -10px rgba(139, 92, 246, 0.55);
+  transition: filter 200ms ease, transform 180ms ease, box-shadow 200ms ease;
 }
-.vice-btn-primary:hover {
-  filter: brightness(1.08);
+.brand-btn-primary:hover {
+  filter: brightness(1.1);
+  box-shadow: 0 18px 44px -10px rgba(56, 189, 248, 0.55);
+  transform: translateY(-1px);
+}
+
+/* Scroll-triggered reveal */
+.reveal-hidden {
+  opacity: 0;
+  transform: translateY(22px);
+  transition: opacity 650ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 650ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.reveal-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Subtle cinematic Ken Burns hero zoom */
+@keyframes hero-zoom {
+  0% {
+    transform: scale(1);
+  }
+  100% {
+    transform: scale(1.06);
+  }
+}
+
+.animate-hero-zoom {
+  animation: hero-zoom 22s ease-in-out infinite alternate;
 }
 
 @keyframes pulse-ring {
@@ -95,17 +126,14 @@ body {
   animation: pulse-ring 1.8s cubic-bezier(0.2, 0.6, 0.4, 1) infinite;
 }
 
-@keyframes float-slow {
-  0%, 100% {
-    transform: translateY(0px);
+@media (prefers-reduced-motion: reduce) {
+  .animate-hero-zoom {
+    animation: none;
   }
-  50% {
-    transform: translateY(-6px);
+  .reveal-hidden {
+    opacity: 1;
+    transform: none;
   }
-}
-
-.animate-float-slow {
-  animation: float-slow 5s ease-in-out infinite;
 }
 
 ::-webkit-scrollbar {
@@ -116,9 +144,9 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 46, 147, 0.35);
+  background: rgba(139, 92, 246, 0.35);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(0, 229, 255, 0.5);
+  background: rgba(56, 189, 248, 0.55);
 }
