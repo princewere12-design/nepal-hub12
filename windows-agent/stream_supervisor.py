@@ -197,6 +197,22 @@ def is_url_reachable_via_doh_or_http(url: str) -> bool:
         return False
 
 
+def read_named_tunnel_url() -> str | None:
+    """Reads permanent HTTPS base URL from NAMED_TUNNEL_URL env or ~/.cloudflared/config.yml."""
+    env_url = os.getenv("NAMED_TUNNEL_URL", "").strip().rstrip("/")
+    if env_url.startswith("https://"):
+        return env_url
+    if NAMED_CONFIG.exists():
+        try:
+            text = NAMED_CONFIG.read_text(encoding="utf-8", errors="replace")
+            m = re.search(r"^\s*hostname:\s*([a-zA-Z0-9.-]+)\s*$", text, re.MULTILINE)
+            if m:
+                return f"https://{m.group(1).strip().lower()}"
+        except Exception:
+            pass
+    return None
+
+
 class CloudflaredWatcher:
     def __init__(self, api_url: str, secret: str, logger: logging.Logger) -> None:
         self.api_url = api_url
@@ -210,6 +226,7 @@ class CloudflaredWatcher:
         self.url_lock = threading.Lock()
         self.stop_event = threading.Event()
         self.named_mode = NAMED_CONFIG.exists()
+        self.named_url = read_named_tunnel_url() if self.named_mode else None
 
     def _read_output(self, proc: subprocess.Popen[str]) -> None:
         try:
@@ -246,9 +263,25 @@ class CloudflaredWatcher:
             self.logger.error("cloudflared executable not found.")
             return
 
+        self.named_mode = NAMED_CONFIG.exists()
+        self.named_url = read_named_tunnel_url() if self.named_mode else None
+
         if self.named_mode:
-            args = [cf, "tunnel", "run"]
-            self.logger.info("Starting named Cloudflare tunnel using %s", NAMED_CONFIG)
+            args = [
+                cf,
+                "tunnel",
+                "--config",
+                str(NAMED_CONFIG),
+                "--metrics",
+                "127.0.0.1:20241",
+                "--no-autoupdate",
+                "run",
+            ]
+            self.logger.info(
+                "Starting permanent named Cloudflare tunnel using %s (URL: %s)",
+                NAMED_CONFIG,
+                self.named_url or "unknown",
+            )
         else:
             args = [
                 cf,
@@ -262,7 +295,7 @@ class CloudflaredWatcher:
             self.logger.info("Starting Cloudflare quick tunnel for 127.0.0.1:%d", MOONLIGHT_PORT)
 
         with self.url_lock:
-            self.current_url = None
+            self.current_url = self.named_url if self.named_mode else None
             self.last_synced_url = None
         self.started_at = time.monotonic()
         self.fail_streak = 0
@@ -279,6 +312,16 @@ class CloudflaredWatcher:
         t = threading.Thread(target=self._read_output, args=(self.proc,), daemon=True)
         t.start()
 
+        # In named mode, immediately sync the permanent URL straight to the website
+        if self.named_mode and self.named_url:
+            try:
+                STATE_URL_PATH.write_text(self.named_url + "\n", encoding="utf-8")
+            except Exception:
+                pass
+            if sync_stream_url_to_api(self.api_url, self.secret, self.named_url, self.logger):
+                with self.url_lock:
+                    self.last_synced_url = self.named_url
+
     def ensure_healthy(self) -> None:
         if self.proc is None or self.proc.poll() is not None:
             if self.proc is not None:
@@ -287,6 +330,28 @@ class CloudflaredWatcher:
             return
 
         if self.named_mode:
+            # Ensure permanent URL stays synced and restart if /ready stays down
+            if self.named_url:
+                with self.url_lock:
+                    synced = self.last_synced_url
+                if synced != self.named_url:
+                    if sync_stream_url_to_api(self.api_url, self.secret, self.named_url, self.logger):
+                        with self.url_lock:
+                            self.last_synced_url = self.named_url
+            if (time.monotonic() - self.started_at) < 45.0:
+                return
+            if is_cloudflared_ready():
+                self.fail_streak = 0
+                return
+            self.fail_streak += 1
+            self.logger.warning(
+                "Named tunnel /ready returned not-ready (%d/%d)",
+                self.fail_streak,
+                CONSECUTIVE_FAIL_LIMIT,
+            )
+            if self.fail_streak >= CONSECUTIVE_FAIL_LIMIT:
+                self.logger.warning("Restarting named cloudflared tunnel after %d failures...", self.fail_streak)
+                self.restart()
             return
 
         with self.url_lock:
