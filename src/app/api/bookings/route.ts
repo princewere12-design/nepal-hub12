@@ -159,7 +159,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    return NextResponse.json(
+    const response = NextResponse.json(
       {
         id: session.id,
         session_token: session.session_token,
@@ -169,6 +169,17 @@ export async function POST(request: NextRequest) {
       },
       { status: 201 }
     );
+
+    // Remember this player's session so closing & reopening the browser lets them resume in 1 tap
+    response.cookies.set("gr_active_session_token", session.session_token, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: 60 * 60 * 24, // 24 hours
+    });
+
+    return response;
   } catch (error) {
     console.error("POST /api/bookings error:", error);
     return NextResponse.json(

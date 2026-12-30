@@ -40,6 +40,7 @@ import { LiveGamingActivity } from "./LiveGamingActivity";
 import { ConnectionTestCard } from "./ConnectionTestCard";
 import { FaqSection } from "./FaqSection";
 import { ScrollReveal } from "./ScrollReveal";
+import { ResumeSessionBanner } from "./ResumeSessionBanner";
 import { formatDurationLabel, formatNpr } from "@/lib/format";
 import type { PackageRow, PcStatus, PublicStatusResponse } from "@/lib/types";
 
@@ -108,6 +109,21 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
     const pollId = window.setInterval(() => void fetchStatus(), 5000);
     return () => window.clearInterval(pollId);
   }, [fetchStatus, initialData]);
+
+  // Pre-fill player name & phone when logged in with Google or email
+  useEffect(() => {
+    fetch("/api/auth/me", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d: { user?: { full_name?: string; phone?: string | null } | null }) => {
+        if (d.user?.full_name) {
+          setPlayerName((prev) => prev || d.user!.full_name!);
+        }
+        if (d.user?.phone) {
+          setPlayerPhone((prev) => prev || d.user!.phone!);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (pcStatus !== "in_use" || remainingSeconds <= 0) return;
@@ -1258,6 +1274,9 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
           </div>
         </footer>
       </div>
+
+      {/* Floating Resume Active/Pending Session Pill (survives closing tab/browser) */}
+      <ResumeSessionBanner />
 
       {/* Enlarged QR Modal */}
       {qrModalOpen && qrImageUrl && (
