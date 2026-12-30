@@ -51,8 +51,8 @@ IGNORED_TUNNEL_HOSTS = {
 NAMED_CONFIG = Path.home() / ".cloudflared" / "config.yml"
 STATE_URL_PATH = BASE_DIR / "current_tunnel_url.txt"
 METRICS_READY_URL = "http://127.0.0.1:20241/ready"
-TUNNEL_GRACE_SECONDS = 90.0
-CONSECUTIVE_FAIL_LIMIT = 4  # require ~4 minutes of real failures before killing a healthy tunnel
+TUNNEL_GRACE_SECONDS = 360.0  # fresh trycloudflare.com DNS can take ~5 minutes to propagate
+CONSECUTIVE_FAIL_LIMIT = 10   # require ~10 minutes of real failures before restarting a connected tunnel
 
 CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
 
