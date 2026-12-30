@@ -328,8 +328,8 @@ export function BookingClient({
               BOOK YOUR GAMING TIME
             </h1>
             <p className="mt-1 text-sm text-slate-400">
-              Reserve your rig in advance — live NPT (Asia/Kathmandu) schedule
-              with double-booking protection.
+              Reserve your PS5 console in advance — live NPT (Asia/Kathmandu)
+              schedule with double-booking protection.
             </p>
           </div>
 
@@ -400,18 +400,18 @@ export function BookingClient({
                 <p className="text-sm font-semibold text-amber-100">
                   {queueState?.my_entry
                     ? `You're #${queueState.my_position} in the Waiting Queue`
-                    : "All gaming PCs are currently busy."}
+                    : "All PS5 consoles are currently busy."}
                 </p>
                 <p className="mt-0.5 text-xs text-amber-200/80">
                   {queueState?.my_entry
                     ? queueState.my_entry.status === "notified"
-                      ? "A PC is ready for you! Reserve a slot now."
+                      ? "A PS5 console is ready for you! Reserve a slot now."
                       : `${queueState.total_waiting} waiting${
                           queueState.estimated_wait_minutes
                             ? ` • Est. wait ~${queueState.estimated_wait_minutes} min`
                             : ""
                         }`
-                    : "Join the waiting queue to get notified when a PC opens up, or pre-book a future time slot below."}
+                    : "Join the waiting queue to get notified when a PS5 opens up, or pre-book a future time slot below."}
                 </p>
               </div>
             </div>
@@ -913,7 +913,7 @@ export function BookingClient({
             {step === 4 && (
               <div className="space-y-4">
                 <h2 className="font-display text-lg font-bold text-white">
-                  Step 4: Select Gaming PC
+                  Step 4: Select PS5 Console
                 </h2>
                 {compatiblePcsForSlot.length === 0 ? (
                   <p className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-200">
@@ -1039,7 +1039,7 @@ export function BookingClient({
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-400">Selected Gaming PC</span>
+                    <span className="text-slate-400">Selected PS5 Console</span>
                     <span className="font-semibold text-emerald-300">
                       {selectedPc?.pc_name ?? "—"}
                     </span>

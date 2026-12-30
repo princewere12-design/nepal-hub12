@@ -396,14 +396,14 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
             </span>
 
             <h1 className="mt-5 font-display text-[2.45rem] font-extrabold leading-[1.03] tracking-tight text-white sm:text-6xl lg:text-7xl">
-              Play PC Games{" "}
+              Play PS5 Games{" "}
               <span className="block text-[#00b8d4]">On Your Phone.</span>
             </h1>
 
             <p className="mt-5 max-w-xl text-base leading-relaxed text-slate-300 sm:text-lg">
-              Stream powerful PC gaming directly inside your mobile or desktop
-              browser. Pay locally in NPR with eSewa or Fonepay — no gaming PC
-              or app install required.
+              Stream next-gen PS5 gaming directly inside your mobile or desktop
+              browser. Pay locally in NPR with eSewa or Fonepay — no console or
+              app install required.
             </p>
 
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -498,7 +498,7 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
                   />
                   <span className="absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-md bg-[#0a0e14]/90 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#00b8d4] border border-[#00b8d4]/30">
                     <Flame className="h-3.5 w-3.5" />
-                    Featured • Rig-01
+                    Featured • PS5 Console
                   </span>
                 </div>
 
@@ -582,18 +582,18 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
               <div className="overflow-hidden rounded-2xl border border-[#1e2a38] bg-[#121a24]">
                 <div className="h-56 overflow-hidden sm:h-64">
                   <img
-                    src="/images/pc-setup.jpg"
-                    alt="Dedicated dark gaming PC tower"
+                    src="/images/ps5-console.jpg"
+                    alt="PlayStation 5 console and wireless controller"
                     className="h-full w-full object-cover"
                   />
                 </div>
                 <div className="p-6">
                   <h3 className="font-display text-lg font-bold text-white">
-                    Dedicated Private Gaming Hardware
+                    Dedicated PS5 Console Hardware
                   </h3>
                   <p className="mt-1.5 text-sm text-slate-400">
-                    One player per rig with protected session links and automatic
-                    session lock when your timer expires.
+                    One player per console with protected session links and
+                    automatic session lock when your timer expires.
                   </p>
                 </div>
               </div>
@@ -638,7 +638,7 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
                   num: "03",
                   icon: Gamepad2,
                   title: "Get Approved & Play",
-                  desc: "Once payment is verified and the gaming PC is online, your game launches directly in your browser.",
+                  desc: "Once payment is verified and the PS5 console is online, your game launches directly in your browser.",
                 },
               ].map((step, i) => (
                 <ScrollReveal key={step.num} delayMs={i * 70}>
@@ -1051,8 +1051,8 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
                   <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-200">
                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
                     <span>
-                      The PC is currently in use. You can submit now to queue up
-                      or{" "}
+                      The PS5 console is currently in use. You can submit now to
+                      queue up or{" "}
                       <Link href="/book" className="font-bold underline">
                         pre-book a future time slot
                       </Link>
@@ -1065,7 +1065,7 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
                   <div className="flex items-start gap-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3.5 text-xs text-rose-200">
                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
                     <span>
-                      The gaming PC currently appears offline. Please check back
+                      The PS5 console currently appears offline. Please check back
                       shortly or reserve a future slot on{" "}
                       <Link href="/book" className="font-bold underline">
                         Book Time
@@ -1124,8 +1124,8 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
               {[
                 {
                   icon: Cpu,
-                  title: "Play Without a Gaming PC",
-                  desc: "Our dedicated rig handles all heavy graphics while your phone simply streams the live video.",
+                  title: "Play Without Buying a PS5",
+                  desc: "Our dedicated PS5 console handles all heavy graphics while your phone simply streams the live video.",
                 },
                 {
                   icon: Smartphone,
@@ -1190,9 +1190,9 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
                 className="h-20 w-auto object-contain"
               />
               <p className="mt-4 max-w-sm text-xs leading-relaxed text-slate-400">
-                Nepal&apos;s browser-based cloud gaming PC rental service. Pay in
-                NPR via eSewa or Fonepay QR and play directly on your phone with
-                zero downloads.
+                Nepal&apos;s browser-based cloud PS5 gaming rental service. Pay
+                in NPR via eSewa or Fonepay QR and play directly on your phone
+                with zero downloads.
               </p>
             </div>
 
@@ -1251,9 +1251,9 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
           <div className="mx-auto mt-10 max-w-7xl border-t border-[#1e2a38] px-4 pt-6 text-[11px] leading-relaxed text-slate-500 sm:px-6">
             <p>
               © {new Date().getFullYear()} CloudRig Nepal. Independent cloud
-              gaming PC rental service operated in Nepal. Not affiliated with,
-              endorsed by, or sponsored by any third-party game publishers or
-              trademark owners.
+              PS5 gaming rental service operated in Nepal. Not affiliated with,
+              endorsed by, or sponsored by Sony Interactive Entertainment or any
+              third-party game publishers or trademark owners.
             </p>
           </div>
         </footer>

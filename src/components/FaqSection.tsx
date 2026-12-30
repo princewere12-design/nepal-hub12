@@ -6,11 +6,11 @@ import { ChevronDown } from "lucide-react";
 const FAQS = [
   {
     q: "How does CloudRig work?",
-    a: "Choose a gaming time pack, pay via eSewa or Fonepay QR, and submit your transaction reference. Once approved, our live gaming PC streams directly into your browser window with real-time audio and controls.",
+    a: "Choose a gaming time pack, pay via eSewa or Fonepay QR, and submit your transaction reference. Once approved, our live PS5 console streams directly into your browser window with real-time audio and controls.",
   },
   {
-    q: "Do I need a gaming PC?",
-    a: "No. The game runs on our dedicated gaming PC in Nepal. Your phone, tablet, or laptop only plays the live video stream, so budget devices work smoothly.",
+    q: "Do I need to own a PS5?",
+    a: "No. The game runs on our dedicated PS5 console in Nepal. Your phone, tablet, or laptop only plays the live video stream, so budget devices work smoothly.",
   },
   {
     q: "Can I play on Android?",
@@ -26,11 +26,11 @@ const FAQS = [
   },
   {
     q: "How long does payment approval take?",
-    a: "When the gaming PC is online and available, approvals typically take 1 to 2 minutes. Keep your waiting screen open and the game launches automatically once approved.",
+    a: "When the PS5 console is online and available, approvals typically take 1 to 2 minutes. Keep your waiting screen open and the game launches automatically once approved.",
   },
   {
-    q: "What happens if the gaming PC is offline?",
-    a: "Check the live PC status badge at the top of the site before paying. If it shows Offline, wait until it turns Available Now or reserve a future time slot from Book Time.",
+    q: "What happens if the PS5 console is offline?",
+    a: "Check the live console status badge at the top of the site before paying. If it shows Offline, wait until it turns Available Now or reserve a future time slot from Book Time.",
   },
   {
     q: "What internet speed do I need?",

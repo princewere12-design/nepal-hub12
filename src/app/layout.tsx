@@ -21,9 +21,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "CloudRig Nepal — Pay-to-Play PC Gaming in Your Browser",
+  title: "CloudRig Nepal — Pay-to-Play PS5 Gaming in Your Browser",
   description:
-    "Rent a gaming PC straight from your mobile browser. Pay in NPR via eSewa or Fonepay QR, get instant approval, and play fullscreen with no app install.",
+    "Play PS5 games straight from your mobile browser. Pay in NPR via eSewa or Fonepay QR, get quick approval, and play fullscreen with no app install.",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",

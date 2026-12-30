@@ -129,7 +129,7 @@ export function LiveGamingActivity() {
               LIVE GAMING ACTIVITY
             </h2>
             <p className="text-[11px] text-slate-400">
-              Real-time status straight from our gaming PCs — zero fake sessions
+              Real-time status straight from our PS5 consoles — zero fake sessions
             </p>
           </div>
         </div>
@@ -145,7 +145,7 @@ export function LiveGamingActivity() {
       {/* Summary Counters */}
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
         <div className="rounded-2xl border border-white/10 bg-slate-950/70 p-3.5">
-          <p className="text-[11px] text-slate-400">Available Gaming PCs</p>
+          <p className="text-[11px] text-slate-400">Available PS5 Consoles</p>
           <p className="mt-1 font-display text-2xl font-bold text-emerald-400">
             {data.summary.available_pcs}
             <span className="ml-1 text-sm font-normal text-slate-500">
@@ -232,7 +232,7 @@ export function LiveGamingActivity() {
         <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-4">
           <h3 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-300">
             <Monitor className="h-3.5 w-3.5 text-emerald-400" />
-            Live Gaming PCs
+            Live PS5 Consoles
           </h3>
 
           <div className="space-y-2.5">

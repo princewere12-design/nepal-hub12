@@ -28,10 +28,10 @@ export default function TermsPage() {
               1. Time-Based Gaming Rental
             </h2>
             <p className="mt-1.5">
-              CloudRig Nepal rents temporary remote access to dedicated gaming PCs
-              in NPR (Rs). Sessions begin once payment is verified and approved.
-              When the purchased timer reaches zero, the stream disconnects and
-              the session locks automatically.
+              CloudRig Nepal rents temporary remote access to dedicated PS5
+              consoles in NPR (Rs). Sessions begin once payment is verified and
+              approved. When the purchased timer reaches zero, the stream
+              disconnects and the session locks automatically.
             </p>
           </section>
           <section>
@@ -39,7 +39,7 @@ export default function TermsPage() {
               2. Payment Verification & Availability
             </h2>
             <p className="mt-1.5">
-              Please verify the live PC status badge and test your internet
+              Please verify the live console status badge and test your internet
               connection before paying. All bookings remain pending until
               administrators confirm your eSewa / Fonepay transaction reference.
             </p>
@@ -60,9 +60,10 @@ export default function TermsPage() {
               4. Independence Notice
             </h2>
             <p className="mt-1.5">
-              CloudRig Nepal is an independent cloud gaming PC rental service and
-              is not affiliated with, endorsed by, or sponsored by any third-party
-              game publishers or trademark owners.
+              CloudRig Nepal is an independent cloud PS5 gaming rental service
+              and is not affiliated with, endorsed by, or sponsored by Sony
+              Interactive Entertainment or any third-party game publishers or
+              trademark owners.
             </p>
           </section>
         </div>
