@@ -135,7 +135,7 @@ export function LiveGamingActivity() {
         </div>
         <Link
           href="/book"
-          className="inline-flex h-10 items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 px-4 font-display text-xs font-bold uppercase tracking-wide text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:brightness-110"
+          className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#00b8d4] px-4 font-display text-xs font-extrabold uppercase tracking-wide text-[#04151a] transition hover:bg-[#22cbe4]"
         >
           <CalendarClock className="h-4 w-4" />
           Book Your Gaming Time

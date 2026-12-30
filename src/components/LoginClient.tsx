@@ -136,9 +136,11 @@ export function LoginClient({
       <main className="mx-auto flex max-w-md flex-col justify-center px-4 py-10 sm:py-16">
         <div className="rounded-3xl border border-white/10 bg-[#0f121b]/95 p-6 shadow-2xl shadow-black/60 backdrop-blur sm:p-8">
           <div className="text-center">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400 to-cyan-500 text-slate-950 shadow-lg shadow-emerald-500/20">
-              <Gamepad2 className="h-6 w-6" />
-            </div>
+            <img
+              src="/images/logo-mark.png"
+              alt="CloudRig Nepal"
+              className="mx-auto h-12 w-auto object-contain"
+            />
             <h1 className="mt-4 font-display text-2xl font-bold text-white">
               {mode === "login" && "Welcome Back"}
               {mode === "register" && "Create Your Account"}
@@ -311,7 +313,7 @@ export function LoginClient({
             <button
               type="submit"
               disabled={loading}
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 font-display text-sm font-bold text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:brightness-110 disabled:opacity-50"
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#00b8d4] font-display text-sm font-extrabold text-[#04151a] transition hover:bg-[#22cbe4] disabled:opacity-50"
             >
               {loading && <Loader2 className="h-4 w-4 animate-spin" />}
               {mode === "login" && "Sign In"}

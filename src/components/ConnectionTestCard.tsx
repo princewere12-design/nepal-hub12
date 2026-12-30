@@ -71,10 +71,10 @@ export function ConnectionTestCard() {
       : "border-rose-400/40 bg-rose-500/15 text-rose-300";
 
   return (
-    <section className="gaming-card mb-8 rounded-3xl p-5 sm:p-6">
+    <section className="mb-8 rounded-2xl border border-[#1e2a38] bg-[#121a24] p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-start gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#ff2e93]/25 to-[#00e5ff]/25 text-[#00e5ff] ring-1 ring-white/15">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#1e2a38] bg-[#0b1017] text-[#00b8d4]">
             <Gauge className="h-5 w-5" />
           </div>
           <div>
@@ -82,7 +82,7 @@ export function ConnectionTestCard() {
               Test Your Connection First
             </h2>
             <p className="mt-0.5 text-xs text-slate-400">
-              Check real latency & jitter from your phone or PC to CloudRig.np
+              Check real latency &amp; jitter from your device to CloudRig Nepal
               before booking a slot.
             </p>
           </div>
@@ -92,7 +92,7 @@ export function ConnectionTestCard() {
           type="button"
           disabled={testing}
           onClick={runTest}
-          className="inline-flex h-11 items-center gap-2 rounded-xl border border-[#00e5ff]/40 bg-[#00e5ff]/12 px-5 text-xs font-bold uppercase tracking-wider text-[#8af4ff] transition hover:bg-[#00e5ff]/22 disabled:opacity-50"
+          className="inline-flex h-11 items-center gap-2 rounded-xl border border-[#00b8d4]/40 bg-[#00b8d4]/10 px-5 text-xs font-bold uppercase tracking-wider text-[#00b8d4] transition hover:bg-[#00b8d4]/20 disabled:opacity-50"
         >
           {testing ? (
             <>

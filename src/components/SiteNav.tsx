@@ -21,25 +21,27 @@ export function SiteNav({ active, rightSlot }: SiteNavProps) {
   }, []);
 
   const linkClass = (isActive: boolean) =>
-    `inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-medium transition ${
+    `inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
       isActive
-        ? "bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/30"
-        : "text-slate-300 hover:bg-white/5 hover:text-white"
+        ? "bg-[#00b8d4]/15 text-[#00b8d4] border border-[#00b8d4]/30"
+        : "text-slate-300 hover:bg-[#121a24] hover:text-white"
     }`;
 
   return (
-    <header className="sticky top-0 z-30 border-b border-white/10 bg-[#07080d]/90 backdrop-blur-xl">
+    <header className="sticky top-0 z-30 border-b border-[#1e2a38] bg-[#0a0e14]/95 backdrop-blur-md">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:px-6">
         <Link href="/" className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-cyan-500 text-slate-950 shadow-lg shadow-emerald-500/20">
-            <Gamepad2 className="h-5 w-5" />
-          </div>
+          <img
+            src="/images/logo-mark.png"
+            alt="CloudRig Nepal"
+            className="h-8 w-auto object-contain"
+          />
           <div>
             <p className="font-display text-base font-bold leading-none tracking-tight text-white">
-              CloudRig<span className="text-emerald-400">.np</span>
+              CloudRig <span className="text-[#00b8d4]">Nepal</span>
             </p>
             <p className="mt-0.5 hidden text-[10px] font-medium uppercase tracking-widest text-slate-400 sm:block">
-              Cloud Gaming Platform
+              Cloud Gaming
             </p>
           </div>
         </Link>
