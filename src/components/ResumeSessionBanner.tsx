@@ -49,7 +49,7 @@ export function ResumeSessionBanner() {
   const isActive = info.status === "active";
 
   return (
-    <div className="fixed inset-x-0 bottom-4 z-40 mx-auto max-w-2xl px-4">
+    <div className="fixed inset-x-0 bottom-[4.75rem] z-40 mx-auto max-w-2xl px-3 sm:bottom-4 sm:px-4">
       <div
         className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 shadow-2xl backdrop-blur-xl ${
           isActive

@@ -372,54 +372,57 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
       {/* ================================================================ */}
       {/* 1. FULL-SCREEN CINEMATIC HERO SECTION                            */}
       {/* ================================================================ */}
-      <section className="relative flex min-h-[100dvh] items-center overflow-hidden pt-20">
+      <section className="relative flex min-h-[92dvh] items-center overflow-hidden pb-12 pt-20 sm:min-h-[100dvh] sm:pb-16">
         {/* Huge cinematic background image with slow Ken Burns zoom */}
         <div className="absolute inset-0 overflow-hidden">
           <img
             src="/images/hero-city.jpg"
             alt="Neon coastal city at night after rain"
-            className="animate-hero-zoom h-full w-full object-cover object-center"
+            className="animate-hero-zoom h-full w-full object-cover object-[62%_center] sm:object-center"
           />
           {/* Moody cinematic overlays for crisp text contrast */}
           <div
             className="absolute inset-0"
             style={{
               background:
-                "linear-gradient(90deg, rgba(8,9,13,0.94) 0%, rgba(8,9,13,0.74) 48%, rgba(8,9,13,0.34) 100%)",
+                "linear-gradient(90deg, rgba(8,9,13,0.96) 0%, rgba(8,9,13,0.78) 52%, rgba(8,9,13,0.34) 100%)",
             }}
           />
           <div
             className="absolute inset-0"
             style={{
               background:
-                "linear-gradient(180deg, rgba(8,9,13,0.55) 0%, rgba(8,9,13,0.12) 45%, #08090d 100%)",
+                "linear-gradient(180deg, rgba(8,9,13,0.6) 0%, rgba(8,9,13,0.12) 45%, #08090d 100%)",
             }}
           />
+          {/* Ambient neon accent glows */}
+          <div className="pointer-events-none absolute -left-24 top-1/4 h-72 w-72 rounded-full bg-purple-600/25 blur-[110px]" />
+          <div className="pointer-events-none absolute -right-24 bottom-1/4 h-72 w-72 rounded-full bg-sky-500/20 blur-[110px]" />
         </div>
 
         {/* Hero foreground content */}
-        <div className="relative z-10 mx-auto w-full max-w-7xl px-4 py-16 sm:px-6 lg:py-24">
+        <div className="relative z-10 mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:py-24">
           <div className="max-w-3xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-purple-400/35 bg-purple-500/15 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-purple-200 backdrop-blur-md">
+            <div className="inline-flex items-center gap-2 rounded-full border border-purple-400/35 bg-purple-500/15 px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-purple-200 backdrop-blur-md sm:px-4 sm:text-[11px]">
               <Sparkles className="h-3.5 w-3.5 text-sky-300" />
               NEPAL&apos;S CLOUD GAMING PLATFORM
             </div>
 
-            <h1 className="mt-6 font-display text-5xl font-extrabold leading-[0.98] tracking-tight text-white sm:text-7xl lg:text-[5.25rem]">
+            <h1 className="mt-5 font-display text-[2.45rem] font-extrabold leading-[1.01] tracking-tight text-white sm:mt-6 sm:text-7xl lg:text-[5.25rem]">
               PLAY PC GAMES{" "}
               <span className="block brand-gradient-text">ON YOUR PHONE.</span>
             </h1>
 
-            <p className="mt-6 max-w-xl text-base leading-relaxed text-slate-200/90 sm:text-xl">
-              Experience powerful PC gaming directly in your browser. No
-              expensive gaming PC required.
+            <p className="mt-4 max-w-xl text-sm leading-relaxed text-slate-200/90 sm:mt-6 sm:text-xl">
+              Experience powerful open-world PC gaming directly in your browser.
+              No expensive gaming PC, console, or app downloads required.
             </p>
 
-            {/* Primary & Secondary CTAs */}
-            <div className="mt-9 flex flex-wrap items-center gap-3.5">
+            {/* Primary & Secondary CTAs (Full-width stacked on small phones!) */}
+            <div className="mt-7 flex flex-col gap-3 sm:mt-9 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3.5">
               <a
                 href="#pricing"
-                className="brand-btn-primary inline-flex h-14 items-center gap-2.5 rounded-2xl px-8 font-display text-sm font-extrabold uppercase tracking-wider sm:text-base"
+                className="brand-btn-primary inline-flex h-14 w-full items-center justify-center gap-2.5 rounded-2xl px-8 font-display text-sm font-extrabold uppercase tracking-wider sm:w-auto sm:text-base"
               >
                 <Zap className="h-5 w-5" />
                 START PLAYING
@@ -427,14 +430,14 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
               </a>
               <a
                 href="#how-it-works"
-                className="inline-flex h-14 items-center gap-2 rounded-2xl border border-white/20 bg-white/[0.06] px-7 font-display text-sm font-bold uppercase tracking-wider text-white backdrop-blur-md transition hover:border-sky-400/60 hover:bg-white/10"
+                className="inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl border border-white/20 bg-white/[0.06] px-7 font-display text-sm font-bold uppercase tracking-wider text-white backdrop-blur-md transition hover:border-sky-400/60 hover:bg-white/10 sm:w-auto"
               >
                 HOW IT WORKS
               </a>
             </div>
 
-            {/* Live status & Trust indicators */}
-            <div className="mt-8 flex flex-wrap items-center gap-3">
+            {/* Live status & Quick Pre-Book */}
+            <div className="mt-6 flex flex-wrap items-center gap-2.5 sm:mt-8 sm:gap-3">
               <StatusBadge
                 status={pcStatus}
                 remainingSeconds={remainingSeconds}
@@ -451,7 +454,7 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
               <p className="mt-2 text-xs text-amber-300">{statusError}</p>
             )}
 
-            <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-2.5 text-xs font-semibold text-slate-300 sm:text-sm">
+            <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] font-semibold text-slate-300 sm:mt-9 sm:gap-x-6 sm:text-sm">
               <span className="inline-flex items-center gap-2">
                 <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_10px_#10b981]" />
                 Instant Browser Streaming
@@ -470,7 +473,7 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
 
         {/* Subtle scroll cue */}
         <a
-          href="#showcase"
+          href="#featured-play"
           aria-label="Scroll down"
           className="absolute bottom-6 left-1/2 hidden -translate-x-1/2 flex-col items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-400 transition hover:text-white sm:flex"
         >
@@ -479,7 +482,100 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
         </a>
       </section>
 
-      <div className="gaming-grid-bg">
+      <div className="gaming-grid-bg pb-24 sm:pb-0">
+        {/* Compact Key Stats Trust Bar */}
+        <div className="border-y border-white/[0.06] bg-[#11131a]/75 backdrop-blur">
+          <div className="mx-auto grid max-w-7xl grid-cols-2 divide-x divide-white/[0.06] sm:grid-cols-4">
+            {[
+              { value: "Rs 50", label: "Starting Price" },
+              { value: "0 MB", label: "Phone Download" },
+              { value: "60 FPS", label: "Stream Target" },
+              { value: "< 2 min", label: "Typical Approval" },
+            ].map((stat) => (
+              <div key={stat.label} className="px-4 py-4 text-center sm:py-5">
+                <p className="font-display text-xl font-extrabold text-white sm:text-2xl">
+                  {stat.value}
+                </p>
+                <p className="mt-0.5 text-[10px] font-semibold uppercase tracking-widest text-slate-400 sm:text-[11px]">
+                  {stat.label}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* ================================================================ */}
+        {/* FEATURED GAME SPOTLIGHT ("PLAY NOW" CARD)                        */}
+        {/* ================================================================ */}
+        <section
+          id="featured-play"
+          className="mx-auto max-w-7xl px-4 pt-12 sm:px-6 sm:pt-20"
+        >
+          <ScrollReveal>
+            <div className="group relative overflow-hidden rounded-[1.75rem] border border-purple-500/30 bg-[#11131a] shadow-[0_28px_80px_-24px_rgba(139,92,246,0.35)] sm:rounded-[2rem]">
+              <div className="grid lg:grid-cols-12">
+                {/* Cinematic Action Artwork */}
+                <div className="relative h-64 overflow-hidden sm:h-80 lg:col-span-7 lg:h-auto lg:min-h-[380px]">
+                  <img
+                    src="/images/racing-night.jpg"
+                    alt="Open-world night street action scene"
+                    className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#11131a] via-transparent to-transparent lg:bg-gradient-to-r lg:from-transparent lg:via-[#11131a]/30 lg:to-[#11131a]" />
+                  <span className="absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/65 px-3 py-1 text-[10px] font-extrabold uppercase tracking-widest text-white backdrop-blur-md">
+                    <Flame className="h-3.5 w-3.5 text-amber-400" />
+                    Featured • Live Now
+                  </span>
+                </div>
+
+                {/* Details + Direct Play CTA */}
+                <div className="flex flex-col justify-center p-6 sm:p-8 lg:col-span-5 lg:p-10">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-sky-400">
+                    Direct Kiosk Launch • Rig-01
+                  </p>
+                  <h2 className="mt-2 font-display text-2xl font-extrabold leading-tight text-white sm:text-4xl">
+                    Open-World Action{" "}
+                    <span className="brand-gradient-text">Ready to Play</span>
+                  </h2>
+                  <p className="mt-3 text-xs leading-relaxed text-slate-300 sm:text-sm">
+                    Skips every launcher screen and drops you straight into the
+                    game inside your mobile browser. Rotate sideways, tap
+                    Fullscreen, and play immediately once approved.
+                  </p>
+
+                  <div className="mt-5 flex flex-wrap gap-2 text-[11px] font-semibold text-slate-200">
+                    <span className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1">
+                      1080p Stream
+                    </span>
+                    <span className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1">
+                      60 FPS Target
+                    </span>
+                    <span className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1">
+                      eSewa / Fonepay
+                    </span>
+                  </div>
+
+                  <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
+                    <a
+                      href="#pricing"
+                      className="brand-btn-primary inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-xl px-5 font-display text-xs font-extrabold uppercase tracking-wider"
+                    >
+                      <Gamepad2 className="h-4 w-4" />
+                      Play Now
+                    </a>
+                    <Link
+                      href="/book"
+                      className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.05] px-5 text-xs font-bold uppercase tracking-wider text-white transition hover:border-emerald-400/50 hover:bg-white/10"
+                    >
+                      <CalendarClock className="h-4 w-4 text-emerald-400" />
+                      Pre-Book
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </ScrollReveal>
+        </section>
         {/* ================================================================ */}
         {/* 2. BOLD GAMING EXPERIENCE SHOWCASE ("YOUR NEXT GAMING SESSION")  */}
         {/* ================================================================ */}
@@ -857,7 +953,7 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
                       <img
                         src={qrImageUrl}
                         alt="eSewa / Fonepay Payment QR Code"
-                        className="h-60 w-60 object-contain sm:h-64 sm:w-64"
+                        className="h-52 w-52 object-contain sm:h-64 sm:w-64"
                       />
                       <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-full bg-slate-900/90 px-3 py-1 text-[11px] font-semibold text-white shadow">
                         <Maximize2 className="h-3 w-3" />
@@ -1277,6 +1373,26 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
 
       {/* Floating Resume Active/Pending Session Pill (survives closing tab/browser) */}
       <ResumeSessionBanner />
+
+      {/* Sticky Mobile Bottom Quick-Action Dock (App-like thumb UX on phones) */}
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-[#08090d]/92 px-3 pb-[max(0.65rem,env(safe-area-inset-bottom))] pt-2.5 backdrop-blur-xl sm:hidden">
+        <div className="flex items-center gap-2.5">
+          <a
+            href="#pricing"
+            className="brand-btn-primary inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl font-display text-xs font-extrabold uppercase tracking-wider"
+          >
+            <Zap className="h-4 w-4" />
+            Play Now
+          </a>
+          <Link
+            href="/book"
+            className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-emerald-400/35 bg-emerald-500/12 text-xs font-bold uppercase tracking-wider text-emerald-200"
+          >
+            <CalendarClock className="h-4 w-4" />
+            Pre-Book
+          </Link>
+        </div>
+      </div>
 
       {/* Enlarged QR Modal */}
       {qrModalOpen && qrImageUrl && (
