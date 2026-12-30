@@ -107,9 +107,9 @@ export function LiveGamingActivity() {
 
   if (!data) {
     return (
-      <section className="mb-8 rounded-3xl border border-white/10 bg-[#0f121b]/80 p-5 sm:p-6">
-        <div className="flex items-center gap-2 text-sm text-slate-400">
-          <Activity className="h-4 w-4 animate-pulse text-emerald-400" />
+      <section className="rounded-[20px] border border-[#333333] bg-[#171717] p-5 sm:p-6">
+        <div className="flex items-center gap-2 text-sm text-[#a3a3a3]">
+          <Activity className="h-4 w-4 animate-pulse text-[#8ee8f5]" />
           Loading live gaming activity...
         </div>
       </section>
@@ -117,78 +117,78 @@ export function LiveGamingActivity() {
   }
 
   return (
-    <section className="mb-8 space-y-5 rounded-3xl border border-white/10 bg-[#0f121b]/90 p-5 shadow-xl shadow-black/40 backdrop-blur sm:p-6">
+    <section className="space-y-5 rounded-[20px] border border-[#333333] bg-[#171717] p-5 sm:p-6">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/30">
-            <Activity className="h-4.5 w-4.5" />
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-[12px] border border-[#333333] bg-[#1c1c1c] text-[#8ee8f5]">
+            <Activity className="h-4 w-4" />
           </div>
           <div>
-            <h2 className="font-display text-lg font-bold tracking-tight text-white">
-              LIVE GAMING ACTIVITY
+            <h2 className="font-display text-[18px] font-medium tracking-tight text-white">
+              Live gaming activity
             </h2>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[12px] text-[#a3a3a3]">
               Real-time status straight from our PS5 consoles — zero fake sessions
             </p>
           </div>
         </div>
         <Link
           href="/book"
-          className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#00b8d4] px-4 font-display text-xs font-extrabold uppercase tracking-wide text-[#04151a] transition hover:bg-[#22cbe4]"
+          className="brand-btn-primary inline-flex h-10 items-center gap-2 rounded-[10px] px-4 font-display text-[13px]"
         >
           <CalendarClock className="h-4 w-4" />
-          Book Your Gaming Time
+          Book your gaming time
         </Link>
       </div>
 
       {/* Summary Counters */}
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
-        <div className="rounded-2xl border border-white/10 bg-slate-950/70 p-3.5">
-          <p className="text-[11px] text-slate-400">Available PS5 Consoles</p>
-          <p className="mt-1 font-display text-2xl font-bold text-emerald-400">
+        <div className="rounded-[12px] border border-[#333333] bg-[#1c1c1c] p-3.5">
+          <p className="text-[11px] text-[#a3a3a3]">Available PS5 Consoles</p>
+          <p className="tabular mt-1 font-display text-2xl font-medium text-emerald-400">
             {data.summary.available_pcs}
-            <span className="ml-1 text-sm font-normal text-slate-500">
+            <span className="ml-1 text-sm font-normal text-[#737373]">
               / {data.summary.total_pcs}
             </span>
           </p>
         </div>
-        <div className="rounded-2xl border border-white/10 bg-slate-950/70 p-3.5">
-          <p className="text-[11px] text-slate-400">Total Active Sessions</p>
-          <p className="mt-1 font-display text-2xl font-bold text-amber-300">
+        <div className="rounded-[12px] border border-[#333333] bg-[#1c1c1c] p-3.5">
+          <p className="text-[11px] text-[#a3a3a3]">Total Active Sessions</p>
+          <p className="tabular mt-1 font-display text-2xl font-medium text-amber-300">
             {data.summary.total_active_sessions}
           </p>
         </div>
-        <div className="rounded-2xl border border-white/10 bg-slate-950/70 p-3.5">
-          <p className="text-[11px] text-slate-400">Waiting Customers</p>
-          <p className="mt-1 font-display text-2xl font-bold text-cyan-300">
+        <div className="rounded-[12px] border border-[#333333] bg-[#1c1c1c] p-3.5">
+          <p className="text-[11px] text-[#a3a3a3]">Waiting Customers</p>
+          <p className="tabular mt-1 font-display text-2xl font-medium text-[#8ee8f5]">
             {data.summary.waiting_customers}
           </p>
         </div>
-        <div className="rounded-2xl border border-white/10 bg-slate-950/70 p-3.5">
-          <p className="text-[11px] text-slate-400">Upcoming Bookings</p>
-          <p className="mt-1 font-display text-2xl font-bold text-white">
+        <div className="rounded-[12px] border border-[#333333] bg-[#1c1c1c] p-3.5">
+          <p className="text-[11px] text-[#a3a3a3]">Upcoming Bookings</p>
+          <p className="tabular mt-1 font-display text-2xl font-medium text-white">
             {data.summary.upcoming_bookings}
           </p>
         </div>
       </div>
 
-      {/* Currently Playing + Live PC Grid */}
+      {/* Currently Playing + Live Console Grid */}
       <div className="grid gap-4 lg:grid-cols-2">
         {/* Who Is Playing */}
-        <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-4">
-          <h3 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-300">
+        <div className="rounded-[14px] border border-[#333333] bg-[#1c1c1c] p-4">
+          <h3 className="mb-3 flex items-center gap-2 text-[12px] font-medium uppercase tracking-wider text-[#d1d1d1]">
             <Users className="h-3.5 w-3.5 text-amber-400" />
             Currently Playing
           </h3>
 
           {data.active_players.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-white/10 py-6 text-center">
-              <Gamepad2 className="mb-1.5 h-6 w-6 text-slate-600" />
-              <p className="text-sm font-medium text-slate-300">
+            <div className="flex flex-col items-center justify-center rounded-[12px] border border-dashed border-[#333333] py-6 text-center">
+              <Gamepad2 className="mb-1.5 h-6 w-6 text-[#5c5c5c]" />
+              <p className="text-sm font-medium text-[#d1d1d1]">
                 No active sessions right now
               </p>
-              <p className="mt-0.5 text-xs text-slate-500">
+              <p className="mt-0.5 text-xs text-[#a3a3a3]">
                 Jump in immediately or reserve your preferred time slot.
               </p>
             </div>
@@ -200,15 +200,15 @@ export function LiveGamingActivity() {
                 return (
                   <div
                     key={p.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/20 bg-amber-500/5 px-3.5 py-2.5 text-xs"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-amber-500/25 bg-amber-500/5 px-3.5 py-2.5 text-xs"
                   >
                     <div className="space-y-0.5">
-                      <p className="font-semibold text-white">
+                      <p className="font-medium text-white">
                         Player: <span className="text-amber-200">{p.player_label}</span>
                       </p>
-                      <p className="text-slate-400">
-                        Game: <span className="text-slate-200">{p.game_name}</span>{" "}
-                        • PC: <span className="font-mono text-cyan-300">{p.pc_name}</span>
+                      <p className="text-[#a3a3a3]">
+                        Game: <span className="text-[#e6e6e6]">{p.game_name}</span>{" "}
+                        • Console: <span className="font-mono text-[#8ee8f5]">{p.pc_name}</span>
                       </p>
                     </div>
                     <div className="text-right">
@@ -216,7 +216,7 @@ export function LiveGamingActivity() {
                         <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-400" />
                         Playing
                       </span>
-                      <p className="mt-1 flex items-center justify-end gap-1 font-mono text-[11px] text-slate-300">
+                      <p className="tabular mt-1 flex items-center justify-end gap-1 font-mono text-[11px] text-[#d1d1d1]">
                         <Timer className="h-3 w-3" />
                         {formatDurationLabel(minsLeft)} left
                       </p>
@@ -228,9 +228,9 @@ export function LiveGamingActivity() {
           )}
         </div>
 
-        {/* Live Gaming PCs */}
-        <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-4">
-          <h3 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-300">
+        {/* Live PS5 Consoles */}
+        <div className="rounded-[14px] border border-[#333333] bg-[#1c1c1c] p-4">
+          <h3 className="mb-3 flex items-center gap-2 text-[12px] font-medium uppercase tracking-wider text-[#d1d1d1]">
             <Monitor className="h-3.5 w-3.5 text-emerald-400" />
             Live PS5 Consoles
           </h3>
@@ -241,14 +241,14 @@ export function LiveGamingActivity() {
               return (
                 <div
                   key={pc.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-slate-900/70 px-3.5 py-2.5"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[#333333] bg-[#262626]/60 px-3.5 py-2.5"
                 >
                   <div className="min-w-0">
-                    <p className="font-display text-sm font-bold text-white">
+                    <p className="font-display text-sm font-medium text-white">
                       {pc.pc_name}
                     </p>
-                    <p className="mt-0.5 flex items-center gap-1.5 truncate text-[11px] text-slate-400">
-                      <Cpu className="h-3 w-3 shrink-0 text-slate-500" />
+                    <p className="mt-0.5 flex items-center gap-1.5 truncate text-[11px] text-[#a3a3a3]">
+                      <Cpu className="h-3 w-3 shrink-0 text-[#737373]" />
                       {[
                         pc.specifications?.gpu,
                         pc.specifications?.ram,
@@ -259,7 +259,7 @@ export function LiveGamingActivity() {
                     </p>
                   </div>
                   <span
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${st.badge}`}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${st.badge}`}
                   >
                     <span className={`h-1.5 w-1.5 rounded-full ${st.dot}`} />
                     {st.label}

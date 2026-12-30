@@ -1,45 +1,32 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   AlertCircle,
   ArrowRight,
-  CalendarClock,
   CheckCircle2,
-  ChevronRight,
-  Clock,
-  Cpu,
-  Flame,
-  Gamepad2,
-  Gauge,
   Hash,
   ImagePlus,
   Loader2,
-  Lock,
   Maximize2,
   Menu,
   Monitor,
   Phone,
-  QrCode,
-  ShieldCheck,
   Smartphone,
-  Timer,
-  Trophy,
   Upload,
   User,
-  Wallet,
   X,
-  Zap,
 } from "lucide-react";
 import { StatusBadge } from "./StatusBadge";
 import { LiveGamingActivity } from "./LiveGamingActivity";
 import { ConnectionTestCard } from "./ConnectionTestCard";
 import { FaqSection } from "./FaqSection";
 import { ScrollReveal } from "./ScrollReveal";
+import { ScrollProgressBar } from "./ScrollProgressBar";
 import { ResumeSessionBanner } from "./ResumeSessionBanner";
-import { formatDurationLabel, formatNpr } from "@/lib/format";
+import { formatCountdownMMSS, formatDurationLabel, formatNpr } from "@/lib/format";
 import type { PackageRow, PcStatus, PublicStatusResponse } from "@/lib/types";
 
 interface CustomerBookingAppProps {
@@ -66,8 +53,10 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
   );
   const [loadingStatus, setLoadingStatus] = useState<boolean>(!initialData);
   const [statusError, setStatusError] = useState<string | null>(null);
+  const [nowHour, setNowHour] = useState<number>(12);
+  const [nowClockLabel, setNowClockLabel] = useState<string>("");
 
-  // Booking form state (100% preserved)
+  // Booking form state (100% preserved existing backend integration)
   const [selectedPackageId, setSelectedPackageId] = useState<string>(
     initialData?.packages?.[1]?.id ?? initialData?.packages?.[0]?.id ?? ""
   );
@@ -81,10 +70,26 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
+  // Sync local Nepal clock for the 24-hour hero timeline strip
+  useEffect(() => {
+    const updateClock = () => {
+      const nepalNow = new Date(Date.now() + (5 * 60 + 45) * 60000);
+      setNowHour(nepalNow.getUTCHours());
+      const h24 = nepalNow.getUTCHours();
+      const m = String(nepalNow.getUTCMinutes()).padStart(2, "0");
+      const suffix = h24 >= 12 ? "pm" : "am";
+      const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+      setNowClockLabel(`${h12}:${m} ${suffix}`);
+    };
+    updateClock();
+    const id = window.setInterval(updateClock, 30000);
+    return () => window.clearInterval(id);
+  }, []);
+
   const fetchStatus = useCallback(async () => {
     try {
       const res = await fetch("/api/status", { cache: "no-store" });
-      if (!res.ok) throw new Error("Could not refresh PC status");
+      if (!res.ok) throw new Error("Could not refresh status");
       const data = (await res.json()) as PublicStatusResponse;
       setPcStatus(data.pc_status);
       setRemainingSeconds(data.remaining_seconds);
@@ -139,6 +144,11 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
 
   const selectedPackage =
     packages.find((p) => p.id === selectedPackageId) ?? packages[0] ?? null;
+
+  const freeHoursLeftToday = useMemo(
+    () => Math.max(0, 23 - nowHour),
+    [nowHour]
+  );
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0] ?? null;
@@ -231,131 +241,112 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
   };
 
   return (
-    <div className="min-h-[100dvh] bg-[#0a0e14] text-slate-100">
+    <div className="min-h-[100dvh] bg-[#171717] text-white">
+      <ScrollProgressBar />
+
       {/* ================================================================ */}
-      {/* CLEAN SOLID NAVIGATION BAR (Official Logo, NO Admin Link)        */}
+      {/* 0. ANNOUNCEMENT BAR (Exact Marksverse 40px top strip)            */}
       {/* ================================================================ */}
-      <header className="fixed inset-x-0 top-0 z-40 border-b border-[#1e2a38] bg-[#0a0e14]/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+      <div className="flex min-h-[40px] items-center justify-center bg-[#00b8d4] px-4 py-1.5 text-center text-[13px] font-medium text-[#061418]">
+        <span>
+          Now 1 hour for NPR 90. Same instant browser launch.{" "}
+          <Link href="/book" className="font-semibold underline underline-offset-4">
+            Pre-book a slot →
+          </Link>
+        </span>
+      </div>
+
+      {/* ================================================================ */}
+      {/* 1. STICKY HEADER (65px, glass #171717/90, NO Admin link)         */}
+      {/* ================================================================ */}
+      <header className="sticky top-0 z-40 border-b border-[#333333] bg-[#171717]/90 backdrop-blur-md">
+        <div className="wrap flex h-16 items-center justify-between gap-4">
           <Link href="/" className="flex items-center gap-2.5">
             <img
               src="/images/logo-mark.png"
               alt="CloudRig Nepal"
-              className="h-9 w-auto object-contain"
+              className="h-7 w-auto object-contain"
             />
-            <div>
-              <p className="font-display text-lg font-bold leading-none tracking-tight text-white">
-                CloudRig <span className="text-[#00b8d4]">Nepal</span>
-              </p>
-              <p className="mt-0.5 text-[10px] font-medium uppercase tracking-[0.18em] text-slate-400">
-                Cloud Gaming
-              </p>
-            </div>
+            <span className="font-display text-[20px] font-medium leading-[28px] tracking-tight text-white">
+              CloudRig Nepal
+            </span>
           </Link>
 
-          {/* Desktop navigation */}
-          <nav className="hidden items-center gap-6 text-xs font-semibold text-slate-300 lg:flex">
-            <a href="#how-it-works" className="transition hover:text-white">
-              How It Works
+          <nav className="hidden items-center gap-8 text-[14px] font-medium text-[#d1d1d1] md:flex">
+            <a href="#game" className="transition hover:text-white">
+              The experience
             </a>
-            <a href="#pricing" className="transition hover:text-white">
-              Pricing
+            <a href="#how" className="transition hover:text-white">
+              How it works
             </a>
-            <a href="#live" className="transition hover:text-white">
-              Live Status
+            <a href="#need" className="transition hover:text-white">
+              What you need
             </a>
-            <a href="#faq" className="transition hover:text-white">
-              FAQ
+            <a href="#price" className="transition hover:text-white">
+              Price
             </a>
-            <Link href="/book" className="text-[#00b8d4] transition hover:text-[#22cbe4]">
-              Pre-Book
-            </Link>
+            <a href="#questions" className="transition hover:text-white">
+              Questions
+            </a>
           </nav>
 
-          {/* Right actions */}
-          <div className="flex items-center gap-2">
-            <div className="hidden sm:block">
-              {loadingStatus ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#1e2a38] bg-[#121a24] px-3 py-1 text-xs text-slate-300">
-                  <Loader2 className="h-3 w-3 animate-spin" />
-                  Checking
-                </span>
-              ) : (
-                <StatusBadge
-                  status={pcStatus}
-                  remainingSeconds={remainingSeconds}
-                  compact
-                />
-              )}
-            </div>
-
+          <div className="flex items-center gap-2.5">
             <Link
               href="/login"
-              className="hidden rounded-lg border border-[#243244] bg-[#121a24] px-3.5 py-2 text-xs font-semibold text-white transition hover:border-[#00b8d4] sm:inline-flex"
+              className="hidden text-[14px] font-medium text-[#d1d1d1] transition hover:text-white sm:inline-flex"
             >
-              Sign In
+              Sign in
             </Link>
-
             <a
-              href="#pricing"
-              className="brand-btn-primary hidden rounded-lg px-4 py-2 text-xs uppercase tracking-wide sm:inline-flex"
+              href="#checkout"
+              className="brand-btn-primary hidden h-9 items-center justify-center rounded-[8px] px-3 text-[14px] sm:inline-flex"
             >
-              Start Playing
+              Start playing
             </a>
-
             <button
               type="button"
               onClick={() => setMobileMenuOpen((v) => !v)}
-              className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#243244] bg-[#121a24] text-white lg:hidden"
-              aria-label="Toggle navigation menu"
+              aria-label="Toggle menu"
+              className="flex h-9 w-9 items-center justify-center rounded-[8px] border border-[#333333] text-white md:hidden"
             >
-              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+              {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
             </button>
           </div>
         </div>
 
-        {/* Mobile Drawer (NO Admin Portal link) */}
         {mobileMenuOpen && (
-          <div className="border-t border-[#1e2a38] bg-[#0a0e14] px-4 py-4 lg:hidden">
-            <div className="mb-3 sm:hidden">
-              <StatusBadge
-                status={pcStatus}
-                remainingSeconds={remainingSeconds}
-                compact
-              />
-            </div>
-            <div className="flex flex-col gap-1 text-sm font-medium text-slate-200">
-              {[
-                { href: "#how-it-works", label: "How It Works" },
-                { href: "#pricing", label: "Pricing" },
-                { href: "#checkout", label: "Pay & Play" },
-                { href: "#live", label: "Live Status" },
-                { href: "#faq", label: "FAQ" },
-              ].map((item) => (
-                <a
-                  key={item.href}
-                  href={item.href}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="rounded-lg px-3 py-2.5 transition hover:bg-[#121a24]"
-                >
-                  {item.label}
-                </a>
-              ))}
-              <div className="mt-2 grid grid-cols-2 gap-2 border-t border-[#1e2a38] pt-3">
-                <Link
-                  href="/book"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="rounded-lg border border-[#00b8d4]/40 bg-[#00b8d4]/10 py-2.5 text-center text-xs font-bold text-[#00b8d4]"
-                >
-                  Pre-Book Slot
-                </Link>
+          <div className="border-t border-[#333333] bg-[#171717] px-5 py-4 md:hidden">
+            <div className="flex flex-col gap-1 text-[15px] font-medium text-[#d1d1d1]">
+              <a href="#game" onClick={() => setMobileMenuOpen(false)} className="py-2 hover:text-white">
+                The experience
+              </a>
+              <a href="#how" onClick={() => setMobileMenuOpen(false)} className="py-2 hover:text-white">
+                How it works
+              </a>
+              <a href="#need" onClick={() => setMobileMenuOpen(false)} className="py-2 hover:text-white">
+                What you need
+              </a>
+              <a href="#price" onClick={() => setMobileMenuOpen(false)} className="py-2 hover:text-white">
+                Price
+              </a>
+              <a href="#questions" onClick={() => setMobileMenuOpen(false)} className="py-2 hover:text-white">
+                Questions
+              </a>
+              <div className="mt-3 grid grid-cols-2 gap-2.5 border-t border-[#333333] pt-3">
                 <Link
                   href="/login"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="rounded-lg border border-[#243244] bg-[#121a24] py-2.5 text-center text-xs font-bold text-white"
+                  className="flex h-11 items-center justify-center rounded-[10px] border border-[#5c5c5c] text-[14px] font-medium text-white"
                 >
-                  Sign In
+                  Sign in
                 </Link>
+                <a
+                  href="#checkout"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="brand-btn-primary flex h-11 items-center justify-center rounded-[10px] text-[14px]"
+                >
+                  Start playing
+                </a>
               </div>
             </div>
           </div>
@@ -363,462 +354,656 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
       </header>
 
       {/* ================================================================ */}
-      {/* 1. CLEAN FULL-SCREEN HERO SECTION (Solid Dark Scrim, Zero Glow)  */}
+      {/* 2. HERO SECTION (Exact Marksverse Full-Bleed Left-Aligned Layout)*/}
       {/* ================================================================ */}
-      <section className="relative flex min-h-[88dvh] items-center overflow-hidden pb-12 pt-20 sm:min-h-[96dvh] sm:pb-16">
-        <div className="absolute inset-0 overflow-hidden">
+      <section id="top" className="bg-[#171717] pb-16 sm:pb-24">
+        <div className="relative flex min-h-[min(88svh,760px)] items-center overflow-hidden">
+          {/* Full-bleed right-focused cinematic key art */}
           <img
             src="/images/hero-city.jpg"
-            alt="Open-world coastal city at night"
-            className="h-full w-full object-cover object-[62%_center] sm:object-center"
+            alt="Neon coastal open-world city at night"
+            className="absolute inset-0 h-full w-full object-cover object-[72%_center]"
           />
-          <div className="absolute inset-0 bg-[#0a0e14]/75" />
+          {/* Exact Marksverse dual gradient scrim (dark left text zone + seamless bottom fade) */}
           <div
             className="absolute inset-0"
             style={{
               background:
-                "linear-gradient(90deg, rgba(10,14,20,0.96) 0%, rgba(10,14,20,0.72) 55%, rgba(10,14,20,0.28) 100%)",
+                "linear-gradient(180deg, rgba(23,23,23,0) 68%, #171717 100%), linear-gradient(90deg, #171717 0%, rgba(23,23,23,0.9) 38%, rgba(23,23,23,0.2) 72%, rgba(23,23,23,0) 100%)",
             }}
           />
-          <div
-            className="absolute inset-0"
-            style={{
-              background:
-                "linear-gradient(180deg, rgba(10,14,20,0.4) 0%, rgba(10,14,20,0) 50%, #0a0e14 100%)",
-            }}
-          />
+
+          <div className="wrap relative z-10 py-20 sm:py-24">
+            <div className="max-w-[580px]">
+              {/* Official brand mark + label */}
+              <div className="mb-5 flex items-center gap-3">
+                <img
+                  src="/images/logo-mark.png"
+                  alt="CloudRig Nepal Mark"
+                  className="h-9 w-auto object-contain sm:h-11"
+                />
+                <span className="text-[12px] font-medium uppercase tracking-[0.2em] text-[#8ee8f5]">
+                  CloudRig Nepal
+                </span>
+              </div>
+
+              <h1
+                className="font-display text-[clamp(2.5rem,5.6vw,4.75rem)] font-medium leading-[0.98] tracking-[-0.035em] text-white [text-wrap:balance]"
+                style={{ textShadow: "0 2px 24px rgba(23,23,23,0.65)" }}
+              >
+                YOUR GAMES. YOUR WORLD. ANYWHERE.
+              </h1>
+
+              <p className="mt-6 max-w-[34em] text-[clamp(1.02rem,1.5vw,1.25rem)] font-normal leading-[1.5] text-[#e6e6e6]">
+                Experience powerful PS5 gaming directly from your browser. No
+                expensive console required. Just connect, play, and enjoy.
+              </p>
+
+              {/* Translucent dark announcement/price pill (Marksverse signature) */}
+              <div className="mt-7 inline-flex max-w-full flex-wrap items-center gap-2.5 rounded-[10px] border border-white/25 bg-[#0b0b0b]/70 px-3 py-2 text-[13px] backdrop-blur-sm">
+                <span className="rounded-[6px] bg-[#00b8d4] px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-[#061418]">
+                  NPR
+                </span>
+                <span className="tabular text-[#bdbdbd] line-through">
+                  NPR 100 / 30 min
+                </span>
+                <span className="tabular font-medium text-white">
+                  NPR 50 for 30 min · NPR 90 for a full hour
+                </span>
+              </div>
+
+              {/* Primary / Secondary CTA Row */}
+              <div className="mt-7 flex flex-wrap items-center gap-3">
+                <a
+                  href="#checkout"
+                  className="brand-btn-primary inline-flex h-12 items-center justify-center rounded-[10px] px-5 text-[14px]"
+                >
+                  START PLAYING
+                </a>
+                <a
+                  href="#game"
+                  className="inline-flex h-12 items-center justify-center rounded-[10px] border border-[#5c5c5c] bg-[#0b0b0b]/70 px-5 text-[14px] font-medium text-white transition hover:border-white"
+                >
+                  EXPLORE CLOUDRIG
+                </a>
+                <Link
+                  href="/book"
+                  className="px-2 text-[14px] font-medium text-white underline underline-offset-4 transition hover:text-[#8ee8f5]"
+                >
+                  Pre-book a slot
+                </Link>
+              </div>
+            </div>
+          </div>
         </div>
 
-        <div className="relative z-10 mx-auto w-full max-w-7xl px-4 py-12 sm:px-6 lg:py-20">
-          <div className="max-w-2xl">
-            <span className="inline-flex items-center gap-2 rounded-md border border-[#00b8d4]/40 bg-[#00b8d4]/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em] text-[#00b8d4]">
-              Nepal&apos;s Cloud Gaming Platform
+        {/* Embedded Live 24-Hour Console Availability Strip (Marksverse signature) */}
+        <figure className="wrap mt-6">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#a3a3a3]">
+            <span className="tabular">
+              It is <strong className="font-medium text-white">{nowClockLabel || "—"}</strong>{" "}
+              in Nepal (NPT)
             </span>
-
-            <h1 className="mt-5 font-display text-[2.45rem] font-extrabold leading-[1.03] tracking-tight text-white sm:text-6xl lg:text-7xl">
-              Play PS5 Games{" "}
-              <span className="block text-[#00b8d4]">On Your Phone.</span>
-            </h1>
-
-            <p className="mt-5 max-w-xl text-base leading-relaxed text-slate-300 sm:text-lg">
-              Stream next-gen PS5 gaming directly inside your mobile or desktop
-              browser. Pay locally in NPR with eSewa or Fonepay — no console or
-              app install required.
-            </p>
-
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-              <a
-                href="#pricing"
-                className="brand-btn-primary inline-flex h-13 w-full items-center justify-center gap-2 rounded-xl px-7 font-display text-sm uppercase tracking-wider sm:w-auto"
-              >
-                <Zap className="h-4 w-4" />
-                Start Playing
-                <ArrowRight className="h-4 w-4" />
-              </a>
-              <a
-                href="#how-it-works"
-                className="inline-flex h-13 w-full items-center justify-center gap-2 rounded-xl border border-[#2c3c50] bg-[#121a24] px-6 font-display text-sm font-bold uppercase tracking-wider text-white transition hover:border-[#00b8d4] sm:w-auto"
-              >
-                How It Works
-              </a>
-            </div>
-
-            <div className="mt-7 flex flex-wrap items-center gap-3">
-              <StatusBadge
-                status={pcStatus}
-                remainingSeconds={remainingSeconds}
-              />
-              <Link
-                href="/book"
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#243244] bg-[#121a24] px-4 py-1.5 text-xs font-semibold text-slate-200 transition hover:border-[#00b8d4] hover:text-white"
-              >
-                <CalendarClock className="h-3.5 w-3.5 text-[#00b8d4]" />
-                Pre-Book a Slot
-              </Link>
-            </div>
-            {statusError && (
-              <p className="mt-2 text-xs text-amber-300">{statusError}</p>
-            )}
-
-            <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-medium text-slate-300 sm:text-sm">
-              <span className="inline-flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 text-[#10b981]" />
-                Instant Browser Streaming
-              </span>
-              <span className="inline-flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 text-[#10b981]" />
-                60 FPS Target
-              </span>
-              <span className="inline-flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 text-[#10b981]" />
-                Verified Local Payments
+            <div className="flex items-center gap-3">
+              {loadingStatus ? (
+                <span>Checking live console...</span>
+              ) : (
+                <StatusBadge
+                  status={pcStatus}
+                  remainingSeconds={remainingSeconds}
+                  compact
+                />
+              )}
+              <span className="tabular hidden sm:inline">
+                {freeHoursLeftToday} hrs left today
               </span>
             </div>
+          </div>
+
+          <div className="grid h-16 grid-cols-[repeat(24,minmax(0,1fr))] items-end gap-[2px] sm:h-24 sm:gap-1">
+            {Array.from({ length: 24 }).map((_, hour) => {
+              const isPast = hour < nowHour;
+              const isNow = hour === nowHour;
+              const isPlayingNow = isNow && pcStatus === "in_use";
+              return (
+                <div
+                  key={hour}
+                  title={`${hour}:00 NPT`}
+                  className={`rounded-[3px] transition-all sm:rounded-[6px] ${
+                    isNow
+                      ? isPlayingNow
+                        ? "h-full bg-[#f59e0b]"
+                        : pcStatus === "available"
+                        ? "h-full bg-[#00b8d4]"
+                        : "h-full bg-[#5c5c5c]"
+                      : isPast
+                      ? "h-[38%] bg-[#333333]"
+                      : "h-[72%] bg-[#262626] hover:bg-[#3a3a3a]"
+                  }`}
+                />
+              );
+            })}
+          </div>
+
+          <div className="mt-2 flex items-center justify-between font-mono text-[10px] text-[#a3a3a3]">
+            <span>12 am</span>
+            <span>6 am</span>
+            <span>12 pm</span>
+            <span>6 pm</span>
+            <span>12 am</span>
+          </div>
+
+          <div className="mt-5 flex flex-wrap items-center gap-2.5">
+            <span className="mr-1 text-[13px] text-[#a3a3a3]">
+              Quick pack — tap to book:
+            </span>
+            {packages.map((pkg) => (
+              <button
+                key={pkg.id}
+                type="button"
+                onClick={() => selectPackageAndScroll(pkg.id)}
+                className="tabular inline-flex h-10 items-center rounded-[10px] border border-[#5c5c5c] bg-transparent px-4 text-[13px] font-medium text-white transition hover:border-[#00b8d4] hover:bg-[#00b8d4]/15"
+              >
+                {pkg.name} · {formatNpr(pkg.price_npr)}
+              </button>
+            ))}
+          </div>
+          {statusError && (
+            <p className="mt-2 text-xs text-amber-300">{statusError}</p>
+          )}
+        </figure>
+      </section>
+
+      {/* ================================================================ */}
+      {/* 3. MARQUEE TICKER BAND (Pick · Pay · Play)                       */}
+      {/* ================================================================ */}
+      <div className="overflow-hidden border-t border-[#333333] bg-[#171717] py-[clamp(20px,3vw,36px)]">
+        <div className="marquee-track items-center gap-10 font-display text-[clamp(2.5rem,7vw,6rem)] font-medium leading-none tracking-[-0.04em] text-white">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <span key={i} className="inline-flex items-center gap-10 whitespace-nowrap">
+              <span>Pick</span>
+              <span className="h-3 w-3 rounded-full bg-[#00b8d4] sm:h-4 sm:w-4" />
+              <span>Pay</span>
+              <span className="h-3 w-3 rounded-full bg-[#00b8d4] sm:h-4 sm:w-4" />
+              <span>Play</span>
+              <span className="h-3 w-3 rounded-full bg-[#00b8d4] sm:h-4 sm:w-4" />
+            </span>
+          ))}
+        </div>
+      </div>
+
+      {/* ================================================================ */}
+      {/* 4. IMAGE-HEAVY SHOWCASE (#game — 21/9 Wide + Twin 16/9 Cards)    */}
+      {/* ================================================================ */}
+      <section
+        id="game"
+        className="scroll-mt-24 border-t border-[#333333] bg-[#171717] py-20 sm:py-28"
+      >
+        <div className="wrap">
+          <ScrollReveal>
+            <div className="mb-12 grid gap-6 lg:grid-cols-2 lg:items-end lg:gap-20">
+              <h2 className="font-display text-[clamp(2rem,4.6vw,3.5rem)] font-medium leading-[1.05] tracking-[-0.03em] text-white">
+                One console. Full action.
+              </h2>
+              <p className="max-w-[34em] text-[clamp(1.0625rem,1.5vw,1.25rem)] leading-[1.5] text-[#d1d1d1]">
+                The game runs live on our dedicated PS5 console in Nepal and
+                streams fullscreen straight to your mobile or laptop browser.
+                Nothing to download on your phone.
+              </p>
+            </div>
+          </ScrollReveal>
+
+          <div className="grid gap-5 sm:grid-cols-2">
+            {/* Full-span wide 21/9 cinematic showcase */}
+            <ScrollReveal className="sm:col-span-2">
+              <figure className="group relative aspect-[16/9] overflow-hidden rounded-[20px] border border-[#333333] bg-[#1c1c1c] sm:aspect-[21/9]">
+                <img
+                  src="/images/racing-night.jpg"
+                  alt="Midnight open-world street racing scene"
+                  className="shot-img h-full w-full object-cover"
+                />
+                <figcaption className="absolute bottom-4 left-4 rounded-full border border-white/15 bg-[#171717]/80 px-4 py-1.5 text-[12px] font-medium text-white backdrop-blur-md">
+                  Direct WebRTC streaming · 1080p 60 FPS target
+                </figcaption>
+              </figure>
+            </ScrollReveal>
+
+            {/* Side-by-side 16/9 PS5 Console card */}
+            <ScrollReveal delayMs={60}>
+              <figure className="group relative aspect-[16/9] overflow-hidden rounded-[20px] border border-[#333333] bg-[#1c1c1c]">
+                <img
+                  src="/images/ps5-console.jpg"
+                  alt="Dedicated PlayStation 5 console and wireless controller"
+                  className="shot-img h-full w-full object-cover"
+                />
+                <figcaption className="absolute bottom-4 left-4 rounded-full border border-white/15 bg-[#171717]/80 px-4 py-1.5 text-[12px] font-medium text-white backdrop-blur-md">
+                  Dedicated PS5 Console
+                </figcaption>
+              </figure>
+            </ScrollReveal>
+
+            {/* Side-by-side 16/9 Mobile play card */}
+            <ScrollReveal delayMs={120}>
+              <figure className="group relative aspect-[16/9] overflow-hidden rounded-[20px] border border-[#333333] bg-[#1c1c1c]">
+                <img
+                  src="/images/mobile-play.jpg"
+                  alt="Playing cloud games live on a smartphone"
+                  className="shot-img h-full w-full object-cover"
+                />
+                <figcaption className="absolute bottom-4 left-4 rounded-full border border-white/15 bg-[#171717]/80 px-4 py-1.5 text-[12px] font-medium text-white backdrop-blur-md">
+                  Instant browser play on mobile
+                </figcaption>
+              </figure>
+            </ScrollReveal>
           </div>
         </div>
       </section>
 
-      <div className="pb-24 sm:pb-0">
-        {/* Trust Metrics Bar */}
-        <div className="border-y border-[#1e2a38] bg-[#0e141c]">
-          <div className="mx-auto grid max-w-7xl grid-cols-2 divide-x divide-[#1e2a38] sm:grid-cols-4">
-            {[
-              { value: "Rs 50", label: "Starting Price" },
-              { value: "0 MB", label: "Phone Download" },
-              { value: "60 FPS", label: "Stream Target" },
-              { value: "1–2 min", label: "Typical Approval" },
-            ].map((stat) => (
-              <div key={stat.label} className="px-4 py-5 text-center">
-                <p className="font-display text-2xl font-bold text-white">
-                  {stat.value}
-                </p>
-                <p className="mt-0.5 text-[11px] font-medium uppercase tracking-wider text-slate-400">
-                  {stat.label}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* ================================================================ */}
-        {/* FEATURED GAME SPOTLIGHT                                          */}
-        {/* ================================================================ */}
-        <section
-          id="featured-play"
-          className="mx-auto max-w-7xl px-4 pt-14 sm:px-6 sm:pt-20"
-        >
+      {/* ================================================================ */}
+      {/* 5. WALKTHROUGH (#how — 4 Steps Paired with Dark Window Mockups)  */}
+      {/* ================================================================ */}
+      <section
+        id="how"
+        className="scroll-mt-24 border-t border-[#333333] bg-[#171717] py-20 sm:py-28"
+      >
+        <div className="wrap">
           <ScrollReveal>
-            <div className="overflow-hidden rounded-2xl border border-[#1e2a38] bg-[#121a24]">
-              <div className="grid lg:grid-cols-12">
-                <div className="relative h-64 overflow-hidden sm:h-80 lg:col-span-7 lg:h-auto lg:min-h-[380px]">
-                  <img
-                    src="/images/racing-night.jpg"
-                    alt="Open-world night action racing scene"
-                    className="h-full w-full object-cover"
-                  />
-                  <span className="absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-md bg-[#0a0e14]/90 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#00b8d4] border border-[#00b8d4]/30">
-                    <Flame className="h-3.5 w-3.5" />
-                    Featured • PS5 Console
-                  </span>
-                </div>
-
-                <div className="flex flex-col justify-center p-6 sm:p-8 lg:col-span-5 lg:p-10">
-                  <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#00b8d4]">
-                    Direct Game Launch
-                  </p>
-                  <h2 className="mt-2 font-display text-2xl font-bold leading-tight text-white sm:text-3xl">
-                    Your Next Gaming Session Starts Here
-                  </h2>
-                  <p className="mt-3 text-sm leading-relaxed text-slate-400">
-                    Once approved, CloudRig Nepal launches you straight into the
-                    game fullscreen inside Chrome or Safari — no launcher menus,
-                    no Moonlight app, and no downloads on your phone.
-                  </p>
-
-                  <div className="mt-5 flex flex-wrap gap-2 text-[11px] font-medium text-slate-300">
-                    <span className="rounded-md border border-[#243244] bg-[#0b1017] px-2.5 py-1">
-                      1080p Stream
-                    </span>
-                    <span className="rounded-md border border-[#243244] bg-[#0b1017] px-2.5 py-1">
-                      60 FPS Target
-                    </span>
-                    <span className="rounded-md border border-[#243244] bg-[#0b1017] px-2.5 py-1">
-                      eSewa / Fonepay
-                    </span>
-                  </div>
-
-                  <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
-                    <a
-                      href="#pricing"
-                      className="brand-btn-primary inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl px-5 font-display text-xs uppercase tracking-wider"
-                    >
-                      <Gamepad2 className="h-4 w-4" />
-                      Play Now
-                    </a>
-                    <Link
-                      href="/book"
-                      className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-[#243244] bg-[#0b1017] px-5 text-xs font-bold uppercase tracking-wider text-white transition hover:border-[#00b8d4]"
-                    >
-                      <CalendarClock className="h-4 w-4 text-[#00b8d4]" />
-                      Pre-Book
-                    </Link>
-                  </div>
-                </div>
-              </div>
+            <div className="mb-16 max-w-[38rem]">
+              <h2 className="font-display text-[clamp(2rem,4.6vw,3.5rem)] font-medium leading-[1.05] tracking-[-0.03em] text-white">
+                From payment to playing, in four steps.
+              </h2>
+              <p className="mt-4 text-[clamp(1.0625rem,1.5vw,1.25rem)] leading-[1.5] text-[#d1d1d1]">
+                No console to buy, no APK to install. Everything runs directly
+                through your browser and local Nepalese wallets.
+              </p>
             </div>
           </ScrollReveal>
-        </section>
 
-        {/* ================================================================ */}
-        {/* GAMING EXPERIENCE GALLERY                                        */}
-        {/* ================================================================ */}
-        <section
-          id="showcase"
-          className="mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20"
-        >
-          <div className="grid gap-5 md:grid-cols-2">
+          <div className="space-y-16 sm:space-y-24">
+            {/* Step 1 */}
             <ScrollReveal>
-              <div className="overflow-hidden rounded-2xl border border-[#1e2a38] bg-[#121a24]">
-                <div className="h-56 overflow-hidden sm:h-64">
-                  <img
-                    src="/images/mobile-play.jpg"
-                    alt="Playing cloud games on a mobile phone"
-                    className="h-full w-full object-cover"
-                  />
-                </div>
-                <div className="p-6">
-                  <h3 className="font-display text-lg font-bold text-white">
-                    Play on Any Smartphone or Laptop
+              <div className="grid items-center gap-8 md:grid-cols-2 md:gap-16">
+                <div>
+                  <span className="tabular font-display text-[14px] font-medium text-[#8ee8f5]">
+                    01
+                  </span>
+                  <h3 className="mt-2 font-display text-[28px] font-medium leading-[1.15] tracking-[-0.02em] text-white">
+                    Pick your gaming time
                   </h3>
-                  <p className="mt-1.5 text-sm text-slate-400">
-                    Open your browser on Android, iPhone, or Windows, rotate
-                    landscape, and play fullscreen instantly.
+                  <p className="mt-3 max-w-[32em] text-[16px] leading-[1.6] text-[#d1d1d1]">
+                    Choose 30 minutes, 1 hour, or 2 hours priced clearly in NPR.
+                    Check the live console strip first so you know when the PS5
+                    is open.
                   </p>
                 </div>
-              </div>
-            </ScrollReveal>
-
-            <ScrollReveal delayMs={80}>
-              <div className="overflow-hidden rounded-2xl border border-[#1e2a38] bg-[#121a24]">
-                <div className="h-56 overflow-hidden sm:h-64">
-                  <img
-                    src="/images/ps5-console.jpg"
-                    alt="PlayStation 5 console and wireless controller"
-                    className="h-full w-full object-cover"
-                  />
-                </div>
-                <div className="p-6">
-                  <h3 className="font-display text-lg font-bold text-white">
-                    Dedicated PS5 Console Hardware
-                  </h3>
-                  <p className="mt-1.5 text-sm text-slate-400">
-                    One player per console with protected session links and
-                    automatic session lock when your timer expires.
-                  </p>
-                </div>
-              </div>
-            </ScrollReveal>
-          </div>
-        </section>
-
-        {/* ================================================================ */}
-        {/* HOW CLOUDRIG WORKS (3 SOLID STEPS)                               */}
-        {/* ================================================================ */}
-        <section
-          id="how-it-works"
-          className="scroll-mt-24 border-y border-[#1e2a38] bg-[#0e141c] py-16 sm:py-20"
-        >
-          <div className="mx-auto max-w-7xl px-4 sm:px-6">
-            <ScrollReveal>
-              <div className="mb-12 text-center">
-                <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#00b8d4]">
-                  Simple Process
-                </p>
-                <h2 className="mt-2 font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
-                  How CloudRig Nepal Works
-                </h2>
-              </div>
-            </ScrollReveal>
-
-            <div className="grid gap-5 md:grid-cols-3">
-              {[
-                {
-                  num: "01",
-                  icon: Timer,
-                  title: "Choose Your Gaming Time",
-                  desc: "Select a gaming package that fits your budget — 30 Mins, 1 Hour, or 2 Hours in NPR.",
-                },
-                {
-                  num: "02",
-                  icon: QrCode,
-                  title: "Scan & Pay",
-                  desc: "Pay securely using eSewa or Fonepay QR and paste your transaction reference code.",
-                },
-                {
-                  num: "03",
-                  icon: Gamepad2,
-                  title: "Get Approved & Play",
-                  desc: "Once payment is verified and the PS5 console is online, your game launches directly in your browser.",
-                },
-              ].map((step, i) => (
-                <ScrollReveal key={step.num} delayMs={i * 70}>
-                  <div className="gaming-card gaming-card-hover flex h-full flex-col rounded-2xl p-6">
-                    <div className="flex items-center justify-between">
-                      <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-[#1e2a38] bg-[#0b1017] text-[#00b8d4]">
-                        <step.icon className="h-5 w-5" />
+                <div className="walk-window overflow-hidden">
+                  <div className="flex h-10 items-center gap-2 border-b border-[#333333] px-4">
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#333333]" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#333333]" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#333333]" />
+                    <span className="ml-2 text-[12px] text-[#a3a3a3]">CloudRig Nepal</span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2.5 p-5">
+                    {[
+                      { name: "30 Mins", price: "NPR 50", active: false },
+                      { name: "1 Hour", price: "NPR 90", active: true },
+                      { name: "2 Hours", price: "NPR 160", active: false },
+                    ].map((p) => (
+                      <div
+                        key={p.name}
+                        className={`rounded-[12px] border p-3.5 text-center ${
+                          p.active
+                            ? "border-[#00b8d4] bg-[#00b8d4]/15"
+                            : "border-[#333333] bg-[#262626]/60"
+                        }`}
+                      >
+                        <p className="text-[12px] text-[#d1d1d1]">{p.name}</p>
+                        <p className="tabular mt-1 font-display text-[16px] font-semibold text-white">
+                          {p.price}
+                        </p>
                       </div>
-                      <span className="font-display text-3xl font-bold text-slate-700">
-                        {step.num}
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </ScrollReveal>
+
+            {/* Step 2 */}
+            <ScrollReveal>
+              <div className="grid items-center gap-8 md:grid-cols-2 md:gap-16">
+                <div className="md:order-2">
+                  <span className="tabular font-display text-[14px] font-medium text-[#8ee8f5]">
+                    02
+                  </span>
+                  <h3 className="mt-2 font-display text-[28px] font-medium leading-[1.15] tracking-[-0.02em] text-white">
+                    Pay with eSewa or Fonepay
+                  </h3>
+                  <p className="mt-3 max-w-[32em] text-[16px] leading-[1.6] text-[#d1d1d1]">
+                    Scan the large QR code using eSewa, Fonepay, Khalti, or any
+                    mobile banking app and paste your Transaction ID.
+                  </p>
+                </div>
+                <div className="walk-window overflow-hidden md:order-1">
+                  <div className="flex h-10 items-center gap-2 border-b border-[#333333] px-4">
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#333333]" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#333333]" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#333333]" />
+                    <span className="ml-2 text-[12px] text-[#a3a3a3]">Checkout</span>
+                  </div>
+                  <div className="space-y-3 p-5 text-[13px]">
+                    <div className="flex justify-between border-b border-[#333333] pb-2.5">
+                      <span className="text-[#a3a3a3]">Package</span>
+                      <span className="font-medium text-white">1 Hour</span>
+                    </div>
+                    <div className="flex justify-between border-b border-[#333333] pb-2.5">
+                      <span className="text-[#a3a3a3]">Payment</span>
+                      <span className="font-medium text-white">eSewa / Fonepay QR</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-[#a3a3a3]">Total</span>
+                      <span className="tabular font-semibold text-[#8ee8f5]">NPR 90</span>
+                    </div>
+                    <div className="mt-2 flex h-10 items-center justify-center rounded-[10px] bg-[#00b8d4] text-[13px] font-semibold text-[#061418]">
+                      Submit Transaction Reference
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </ScrollReveal>
+
+            {/* Step 3 */}
+            <ScrollReveal>
+              <div className="grid items-center gap-8 md:grid-cols-2 md:gap-16">
+                <div>
+                  <span className="tabular font-display text-[14px] font-medium text-[#8ee8f5]">
+                    03
+                  </span>
+                  <h3 className="mt-2 font-display text-[28px] font-medium leading-[1.15] tracking-[-0.02em] text-white">
+                    Quick verification &amp; handoff
+                  </h3>
+                  <p className="mt-3 max-w-[32em] text-[16px] leading-[1.6] text-[#d1d1d1]">
+                    Keep your waiting screen open. Once your payment reference
+                    is confirmed, your private browser stream unlocks
+                    automatically in 1 to 2 minutes.
+                  </p>
+                </div>
+                <div className="walk-window overflow-hidden">
+                  <div className="flex h-10 items-center gap-2 border-b border-[#333333] px-4">
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#333333]" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#333333]" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#333333]" />
+                    <span className="ml-2 text-[12px] text-[#a3a3a3]">Waiting Room</span>
+                  </div>
+                  <div className="space-y-3 p-5 text-[13px]">
+                    <div className="flex items-center justify-between border-b border-[#333333] pb-2.5">
+                      <span className="text-[#a3a3a3]">Payment check</span>
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#10b981]/15 px-2.5 py-0.5 text-[11px] font-medium text-[#10b981]">
+                        <span className="h-1.5 w-1.5 rounded-full bg-[#10b981]" />
+                        Confirmed
                       </span>
                     </div>
-                    <h3 className="mt-5 font-display text-lg font-bold text-white">
-                      {step.num} — {step.title}
-                    </h3>
-                    <p className="mt-2 text-sm leading-relaxed text-slate-400">
-                      {step.desc}
-                    </p>
+                    <div className="flex items-center justify-between border-b border-[#333333] pb-2.5">
+                      <span className="text-[#a3a3a3]">Console status</span>
+                      <span className="font-medium text-white">Ready to launch</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[#a3a3a3]">Access link</span>
+                      <span className="font-mono text-[12px] text-[#8ee8f5]">Private session</span>
+                    </div>
                   </div>
-                </ScrollReveal>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* ================================================================ */}
-        {/* LIVE STATUS & CONNECTION TEST                                    */}
-        {/* ================================================================ */}
-        <section
-          id="live"
-          className="scroll-mt-24 mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20"
-        >
-          <ScrollReveal>
-            <ConnectionTestCard />
-          </ScrollReveal>
-          <ScrollReveal delayMs={60}>
-            <LiveGamingActivity />
-          </ScrollReveal>
-        </section>
-
-        {/* ================================================================ */}
-        {/* SOLID TRUSTWORTHY PRICING SECTION                                */}
-        {/* ================================================================ */}
-        <section
-          id="pricing"
-          className="scroll-mt-24 border-t border-[#1e2a38] bg-[#0e141c] py-16 sm:py-20"
-        >
-          <div className="mx-auto max-w-7xl px-4 sm:px-6">
-            <ScrollReveal>
-              <div className="mb-12 text-center">
-                <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#00b8d4]">
-                  Transparent Pricing
-                </p>
-                <h2 className="mt-2 font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
-                  Choose Your Gaming Package
-                </h2>
-                <p className="mx-auto mt-2.5 max-w-xl text-sm text-slate-400">
-                  Simple Nepalese Rupee (NPR) pricing. No subscription, no hidden
-                  charges.
-                </p>
+                </div>
               </div>
             </ScrollReveal>
 
-            {packages.length === 0 ? (
-              <div className="gaming-card rounded-2xl p-8 text-center text-sm text-slate-400">
-                {loadingStatus
-                  ? "Loading packages..."
-                  : "No active packages available right now."}
+            {/* Step 4 */}
+            <ScrollReveal>
+              <div className="grid items-center gap-8 md:grid-cols-2 md:gap-16">
+                <div className="md:order-2">
+                  <span className="tabular font-display text-[14px] font-medium text-[#8ee8f5]">
+                    04
+                  </span>
+                  <h3 className="mt-2 font-display text-[28px] font-medium leading-[1.15] tracking-[-0.02em] text-white">
+                    Play fullscreen until time runs out
+                  </h3>
+                  <p className="mt-3 max-w-[32em] text-[16px] leading-[1.6] text-[#d1d1d1]">
+                    Rotate sideways, tap Fullscreen, and play straight inside
+                    your browser. Your server-synced countdown keeps track of
+                    every minute — return anytime to book again.
+                  </p>
+                </div>
+                <div className="walk-window overflow-hidden md:order-1">
+                  <div className="flex h-10 items-center gap-2 border-b border-[#333333] px-4">
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#333333]" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#333333]" />
+                    <span className="h-2.5 w-2.5 rounded-full bg-[#333333]" />
+                    <span className="ml-2 text-[12px] text-[#a3a3a3]">Session Active</span>
+                  </div>
+                  <div className="p-6 text-center">
+                    <p className="text-[12px] uppercase tracking-widest text-[#8ee8f5]">
+                      Live Status
+                    </p>
+                    <p className="tabular mt-2 font-mono text-4xl font-semibold text-white">
+                      {pcStatus === "in_use" && remainingSeconds > 0
+                        ? formatCountdownMMSS(remainingSeconds)
+                        : "59:59"}
+                    </p>
+                    <p className="mt-2 text-[13px] text-[#a3a3a3]">
+                      Server-synced countdown · Fullscreen browser stream
+                    </p>
+                  </div>
+                </div>
               </div>
-            ) : (
-              <div className="grid gap-5 md:grid-cols-3">
-                {packages.map((pkg, idx) => {
-                  const isSelected = pkg.id === selectedPackage?.id;
-                  const isPopular = pkg.duration_minutes === 60 || idx === 1;
-                  const isBestValue = pkg.duration_minutes >= 120 || idx === 2;
-                  const perMin = (pkg.price_npr / pkg.duration_minutes).toFixed(1);
-                  const Icon = isBestValue ? Trophy : isPopular ? Flame : Clock;
-
-                  return (
-                    <ScrollReveal key={pkg.id} delayMs={idx * 70}>
-                      <div
-                        className={`relative flex h-full flex-col rounded-2xl border p-7 transition ${
-                          isPopular
-                            ? "border-[#00b8d4] bg-[#121c28]"
-                            : isBestValue
-                            ? "border-[#10b981]/60 bg-[#121a24]"
-                            : "border-[#1e2a38] bg-[#121a24]"
-                        } ${isSelected ? "ring-2 ring-[#00b8d4]/40" : ""}`}
-                      >
-                        {isPopular && (
-                          <span className="absolute -top-3 left-6 rounded-md bg-[#00b8d4] px-3 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#04151a]">
-                            Popular
-                          </span>
-                        )}
-                        {isBestValue && !isPopular && (
-                          <span className="absolute -top-3 left-6 rounded-md bg-[#10b981] px-3 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#041a12]">
-                            Best Value
-                          </span>
-                        )}
-
-                        <div className="flex items-center justify-between">
-                          <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#1e2a38] bg-[#0b1017] text-[#00b8d4]">
-                            <Icon className="h-5 w-5" />
-                          </div>
-                          <span className="text-xs font-medium text-slate-400">
-                            Rs {perMin}/min
-                          </span>
-                        </div>
-
-                        <h3 className="mt-5 font-display text-xl font-bold text-white">
-                          {pkg.name}
-                        </h3>
-                        <p className="mt-1 text-xs text-slate-400">
-                          {formatDurationLabel(pkg.duration_minutes)} dedicated
-                          session
-                        </p>
-
-                        <div className="my-6 flex items-baseline gap-1.5">
-                          <span className="font-display text-5xl font-extrabold tracking-tight text-white tabular-nums">
-                            {formatNpr(pkg.price_npr)}
-                          </span>
-                          <span className="text-xs text-slate-400">/ session</span>
-                        </div>
-
-                        <ul className="mb-7 space-y-2.5 text-xs text-slate-300">
-                          <li className="flex items-center gap-2">
-                            <CheckCircle2 className="h-4 w-4 text-[#10b981]" />
-                            Direct fullscreen browser play
-                          </li>
-                          <li className="flex items-center gap-2">
-                            <CheckCircle2 className="h-4 w-4 text-[#10b981]" />
-                            No downloads or installs needed
-                          </li>
-                          <li className="flex items-center gap-2">
-                            <CheckCircle2 className="h-4 w-4 text-[#10b981]" />
-                            Pay via eSewa or Fonepay QR
-                          </li>
-                        </ul>
-
-                        <button
-                          type="button"
-                          onClick={() => selectPackageAndScroll(pkg.id)}
-                          className={`mt-auto inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl font-display text-sm font-bold uppercase tracking-wider transition ${
-                            isPopular
-                              ? "brand-btn-primary"
-                              : isBestValue
-                              ? "bg-[#10b981] text-[#041a12] hover:bg-[#34d399]"
-                              : "border border-[#2c3c50] bg-[#0b1017] text-white hover:border-[#00b8d4]"
-                          }`}
-                        >
-                          {isSelected ? "Selected — Pay Below" : `Select ${pkg.name}`}
-                          <ChevronRight className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </ScrollReveal>
-                  );
-                })}
-              </div>
-            )}
+            </ScrollReveal>
           </div>
-        </section>
+        </div>
+      </section>
 
-        {/* ================================================================ */}
-        {/* PAYMENT & CHECKOUT (100% Preserved Logic)                        */}
-        {/* ================================================================ */}
-        <section
-          id="checkout"
-          className="scroll-mt-24 mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20"
-        >
+      {/* ================================================================ */}
+      {/* 6. TWO WAYS TO PLAY (#devices)                                   */}
+      {/* ================================================================ */}
+      <section className="border-t border-[#333333] bg-[#171717] py-20 sm:py-28">
+        <div className="wrap">
           <ScrollReveal>
-            <div className="mb-10 text-center">
-              <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#00b8d4]">
-                Secure Local Checkout
-              </p>
-              <h2 className="mt-2 font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
-                Scan QR &amp; Submit Payment
+            <h2 className="mb-10 font-display text-[clamp(2rem,4.6vw,3.5rem)] font-medium leading-[1.05] tracking-[-0.03em] text-white">
+              Two ways to play.
+            </h2>
+          </ScrollReveal>
+
+          <div className="grid gap-5 md:grid-cols-2">
+            <ScrollReveal>
+              <a
+                href="#checkout"
+                className="group flex min-h-[220px] flex-col justify-between rounded-[20px] border border-[#333333] bg-[#1c1c1c] p-[clamp(24px,3vw,36px)] transition hover:border-[#8ee8f5]"
+              >
+                <div>
+                  <Smartphone className="h-7 w-7 text-[#8ee8f5]" />
+                  <h3 className="mt-5 font-display text-[24px] font-medium text-white">
+                    Android &amp; iPhone
+                  </h3>
+                  <p className="mt-2 max-w-[34ch] text-[15px] leading-[1.5] text-[#d1d1d1]">
+                    Open Chrome or Safari, rotate sideways, tap Fullscreen, and
+                    play anywhere with Wi-Fi or 4G/5G.
+                  </p>
+                </div>
+                <span className="mt-6 inline-flex items-center gap-1.5 text-[14px] font-medium text-[#8ee8f5]">
+                  Start on mobile <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
+                </span>
+              </a>
+            </ScrollReveal>
+
+            <ScrollReveal delayMs={70}>
+              <Link
+                href="/book"
+                className="group flex min-h-[220px] flex-col justify-between rounded-[20px] border border-[#333333] bg-[#1c1c1c] p-[clamp(24px,3vw,36px)] transition hover:border-[#8ee8f5]"
+              >
+                <div>
+                  <Monitor className="h-7 w-7 text-[#8ee8f5]" />
+                  <h3 className="mt-5 font-display text-[24px] font-medium text-white">
+                    Windows &amp; Mac Laptop
+                  </h3>
+                  <p className="mt-2 max-w-[34ch] text-[15px] leading-[1.5] text-[#d1d1d1]">
+                    Reserve an advance slot and stream full-resolution gameplay
+                    right inside any desktop browser tab.
+                  </p>
+                </div>
+                <span className="mt-6 inline-flex items-center gap-1.5 text-[14px] font-medium text-[#8ee8f5]">
+                  Pre-book a slot <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
+                </span>
+              </Link>
+            </ScrollReveal>
+          </div>
+        </div>
+      </section>
+
+      {/* ================================================================ */}
+      {/* 7. WHAT YOU NEED + LIVE STATUS (#need, alternating #1c1c1c band) */}
+      {/* ================================================================ */}
+      <section
+        id="need"
+        className="scroll-mt-24 border-t border-[#333333] bg-[#1c1c1c] py-20 sm:py-28"
+      >
+        <div className="wrap space-y-16">
+          <div className="grid gap-12 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-20">
+            <div>
+              <h2 className="font-display text-[clamp(2rem,4.6vw,3.5rem)] font-medium leading-[1.05] tracking-[-0.03em] text-white">
+                Four things on your side.
               </h2>
-              <p className="mx-auto mt-2.5 max-w-xl text-sm text-slate-400">
-                Pay using eSewa or Fonepay, paste your reference code, and we
-                approve your session shortly.
+              <p className="mt-4 max-w-[28em] text-[17px] leading-[1.5] text-[#d1d1d1]">
+                We handle the console and streaming server. All you need is a
+                browser and a reliable internet connection.
+              </p>
+            </div>
+
+            <dl className="divide-y divide-[#333333] border-y border-[#333333]">
+              {[
+                {
+                  term: "Internet speed",
+                  desc: "15–25 Mbps stable Wi-Fi (5 GHz recommended) or strong 4G/5G.",
+                },
+                {
+                  term: "Modern browser",
+                  desc: "Chrome on Android, Safari on iPhone/iPad, or any desktop browser.",
+                },
+                {
+                  term: "Local wallet",
+                  desc: "eSewa, Fonepay, Khalti, or mobile banking app for instant QR payment.",
+                },
+                {
+                  term: "Landscape mode",
+                  desc: "Rotate your phone sideways and tap Fullscreen once approved.",
+                },
+              ].map((row) => (
+                <div
+                  key={row.term}
+                  className="grid gap-2 py-6 sm:grid-cols-[13rem_1fr] sm:items-baseline"
+                >
+                  <dt className="font-display text-[20px] font-medium leading-[28px] text-white">
+                    {row.term}
+                  </dt>
+                  <dd className="text-[15px] leading-[1.55] text-[#d1d1d1]">
+                    {row.desc}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+
+          {/* Embedded real-time Connection Test & Live Gaming Activity */}
+          <div className="space-y-6">
+            <ConnectionTestCard />
+            <LiveGamingActivity />
+          </div>
+        </div>
+      </section>
+
+      {/* ================================================================ */}
+      {/* 8. EDITORIAL PRICING (#price — Giant Numeral Split)              */}
+      {/* ================================================================ */}
+      <section
+        id="price"
+        className="scroll-mt-24 border-t border-[#333333] bg-[#171717] py-20 sm:py-28"
+      >
+        <div className="wrap grid gap-12 lg:grid-cols-2 lg:items-end lg:gap-20">
+          <div>
+            <p className="text-[13px] font-medium uppercase tracking-[0.16em] text-[#8ee8f5]">
+              Popular package
+            </p>
+            <p className="tabular mt-2 font-display text-[clamp(3.25rem,8.2vw,6rem)] font-medium leading-none tracking-[-0.04em] text-white">
+              NPR 90
+            </p>
+            <p className="mt-2 font-display text-[clamp(1.75rem,3vw,2.5rem)] font-medium tracking-[-0.02em] text-[#a3a3a3]">
+              for 1 full hour.
+            </p>
+            <p className="mt-4 max-w-[30em] text-[15px] text-[#d1d1d1]">
+              Simple pay-per-session pricing in Nepalese Rupees. No monthly
+              subscription, no console purchase, no hidden charges.
+            </p>
+          </div>
+
+          <div className="divide-y divide-[#333333] border-y border-[#333333]">
+            {packages.map((pkg, idx) => {
+              const isSelected = pkg.id === selectedPackage?.id;
+              const isPopular = pkg.duration_minutes === 60 || idx === 1;
+              const isBestValue = pkg.duration_minutes >= 120 || idx === 2;
+              return (
+                <button
+                  key={pkg.id}
+                  type="button"
+                  onClick={() => selectPackageAndScroll(pkg.id)}
+                  className={`flex w-full items-center justify-between gap-4 py-5 text-left transition hover:bg-[#1c1c1c] sm:px-3 ${
+                    isSelected ? "bg-[#1c1c1c]" : ""
+                  }`}
+                >
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-display text-[20px] font-medium text-white">
+                        {pkg.name}
+                      </span>
+                      {isPopular && (
+                        <span className="rounded-md bg-[#00b8d4] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#061418]">
+                          Popular
+                        </span>
+                      )}
+                      {isBestValue && !isPopular && (
+                        <span className="rounded-md border border-[#10b981]/50 bg-[#10b981]/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#10b981]">
+                          Best Value
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-0.5 text-[13px] text-[#a3a3a3]">
+                      {formatDurationLabel(pkg.duration_minutes)} · Direct
+                      browser session
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="tabular font-display text-[22px] font-medium text-white">
+                      {formatNpr(pkg.price_npr)}
+                    </span>
+                    <ArrowRight className="h-4 w-4 text-[#8ee8f5]" />
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* ================================================================ */}
+      {/* 9. CHECKOUT & QR PAYMENT (#checkout — 100% Preserved Logic)      */}
+      {/* ================================================================ */}
+      <section
+        id="checkout"
+        className="scroll-mt-24 border-t border-[#333333] bg-[#1c1c1c] py-20 sm:py-28"
+      >
+        <div className="wrap">
+          <ScrollReveal>
+            <div className="mb-12 grid gap-4 lg:grid-cols-2 lg:items-end">
+              <h2 className="font-display text-[clamp(2rem,4.6vw,3.5rem)] font-medium leading-[1.05] tracking-[-0.03em] text-white">
+                Book your session now.
+              </h2>
+              <p className="max-w-[34em] text-[16px] text-[#d1d1d1]">
+                Scan the eSewa / Fonepay QR, submit your reference code, and
+                stay on the next page to launch automatically once verified.
               </p>
             </div>
           </ScrollReveal>
@@ -827,56 +1012,48 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
             onSubmit={handleSubmit}
             className="grid gap-6 lg:grid-cols-12 lg:items-start"
           >
-            {/* QR Code Card */}
-            <div className="rounded-2xl border border-[#1e2a38] bg-[#121a24] p-6 lg:col-span-5">
+            {/* QR Card */}
+            <div className="rounded-[20px] border border-[#333333] bg-[#171717] p-6 lg:col-span-5">
               <div className="mb-4 flex items-center justify-between">
-                <h3 className="font-display text-lg font-bold text-white">
+                <h3 className="font-display text-[18px] font-medium text-white">
                   eSewa / Fonepay QR
                 </h3>
-                <span className="rounded-md bg-[#10b981]/15 px-2.5 py-1 text-[11px] font-bold text-[#10b981]">
-                  Verified QR
+                <span className="rounded-md bg-[#10b981]/15 px-2.5 py-0.5 text-[11px] font-medium text-[#10b981]">
+                  Verified
                 </span>
               </div>
 
-              <div className="flex flex-col items-center rounded-xl border border-[#1e2a38] bg-[#0b1017] p-5 text-center">
+              <div className="flex flex-col items-center rounded-[14px] border border-[#333333] bg-[#111111] p-5 text-center">
                 {qrImageUrl ? (
                   <>
                     <button
                       type="button"
                       onClick={() => setQrModalOpen(true)}
-                      className="group relative overflow-hidden rounded-xl border-4 border-white bg-white p-2.5 transition hover:scale-[1.02]"
+                      className="group relative overflow-hidden rounded-xl border-4 border-white bg-white p-2 transition hover:scale-[1.02]"
                       aria-label="Enlarge payment QR code"
                     >
                       <img
                         src={qrImageUrl}
                         alt="eSewa / Fonepay Payment QR Code"
-                        className="h-52 w-52 object-contain sm:h-64 sm:w-64"
+                        className="h-52 w-52 object-contain sm:h-60 sm:w-60"
                       />
-                      <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-md bg-slate-900/90 px-2.5 py-1 text-[11px] font-semibold text-white">
+                      <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-md bg-black/85 px-2.5 py-1 text-[11px] font-medium text-white">
                         <Maximize2 className="h-3 w-3" />
                         Zoom
                       </span>
                     </button>
-                    <p className="mt-3.5 text-xs text-slate-400">
-                      Tap QR to enlarge or screenshot it to scan inside eSewa,
-                      Fonepay, Khalti, or Mobile Banking.
+                    <p className="mt-3.5 text-[12px] text-[#a3a3a3]">
+                      Tap to enlarge or screenshot to scan from your wallet app.
                     </p>
                   </>
-                ) : (
-                  <div className="flex h-52 w-full flex-col items-center justify-center rounded-xl border border-dashed border-amber-500/30 bg-amber-500/5 px-4">
-                    <QrCode className="mb-2 h-10 w-10 text-amber-400" />
-                    <p className="text-sm font-medium text-amber-200">
-                      QR Code Not Configured
-                    </p>
-                  </div>
-                )}
+                ) : null}
 
                 {selectedPackage && (
-                  <div className="mt-5 flex w-full items-center justify-between rounded-xl border border-[#00b8d4]/30 bg-[#00b8d4]/10 px-4 py-3">
-                    <span className="text-xs font-semibold text-slate-200">
-                      Amount ({selectedPackage.name})
+                  <div className="mt-5 flex w-full items-center justify-between rounded-[10px] border border-[#00b8d4]/40 bg-[#00b8d4]/10 px-4 py-3">
+                    <span className="text-[13px] text-[#d1d1d1]">
+                      Payable ({selectedPackage.name})
                     </span>
-                    <span className="font-display text-2xl font-extrabold tabular-nums text-white">
+                    <span className="tabular font-display text-[22px] font-semibold text-white">
                       {formatNpr(selectedPackage.price_npr)}
                     </span>
                   </div>
@@ -885,22 +1062,17 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
             </div>
 
             {/* Form Card */}
-            <div className="rounded-2xl border border-[#1e2a38] bg-[#121a24] p-6 sm:p-8 lg:col-span-7">
+            <div className="rounded-[20px] border border-[#333333] bg-[#171717] p-6 sm:p-8 lg:col-span-7">
               <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="font-display text-xl font-bold text-white">
-                    Confirm Your Booking
-                  </h3>
-                  <p className="mt-1 text-xs text-slate-400">
-                    Booking stays pending until payment is verified.
-                  </p>
-                </div>
+                <h3 className="font-display text-[20px] font-medium text-white">
+                  Submit payment details
+                </h3>
                 {packages.length > 0 && (
                   <select
                     value={selectedPackageId}
                     onChange={(e) => setSelectedPackageId(e.target.value)}
                     aria-label="Selected package"
-                    className="h-10 rounded-lg border border-[#243244] bg-[#0b1017] px-3 text-xs font-semibold text-white outline-none focus:border-[#00b8d4]"
+                    className="h-10 rounded-[10px] border border-[#5c5c5c] bg-[#111111] px-3 text-[13px] font-medium text-white outline-none focus:border-[#00b8d4]"
                   >
                     {packages.map((p) => (
                       <option key={p.id} value={p.id}>
@@ -916,12 +1088,12 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
                   <div>
                     <label
                       htmlFor="player_name"
-                      className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-300"
+                      className="mb-1.5 block text-[12px] font-medium text-[#d1d1d1]"
                     >
                       Player Name *
                     </label>
                     <div className="relative">
-                      <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                      <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#a3a3a3]" />
                       <input
                         id="player_name"
                         name="player_name"
@@ -931,7 +1103,7 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
                         value={playerName}
                         onChange={(e) => setPlayerName(e.target.value)}
                         placeholder="e.g. Aarav Shrestha"
-                        className="h-12 w-full rounded-xl border border-[#243244] bg-[#0b1017] pl-10 pr-4 text-sm text-white placeholder-slate-500 outline-none transition focus:border-[#00b8d4]"
+                        className="h-12 w-full rounded-[10px] border border-[#333333] bg-[#111111] pl-10 pr-4 text-[14px] text-white placeholder-[#666666] outline-none transition focus:border-[#00b8d4]"
                       />
                     </div>
                   </div>
@@ -939,12 +1111,12 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
                   <div>
                     <label
                       htmlFor="player_phone"
-                      className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-300"
+                      className="mb-1.5 block text-[12px] font-medium text-[#d1d1d1]"
                     >
                       Phone Number *
                     </label>
                     <div className="relative">
-                      <Phone className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                      <Phone className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#a3a3a3]" />
                       <input
                         id="player_phone"
                         name="player_phone"
@@ -955,7 +1127,7 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
                         value={playerPhone}
                         onChange={(e) => setPlayerPhone(e.target.value)}
                         placeholder="98XXXXXXXX"
-                        className="h-12 w-full rounded-xl border border-[#243244] bg-[#0b1017] pl-10 pr-4 text-sm text-white placeholder-slate-500 outline-none transition focus:border-[#00b8d4]"
+                        className="h-12 w-full rounded-[10px] border border-[#333333] bg-[#111111] pl-10 pr-4 text-[14px] text-white placeholder-[#666666] outline-none transition focus:border-[#00b8d4]"
                       />
                     </div>
                   </div>
@@ -964,12 +1136,12 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
                 <div>
                   <label
                     htmlFor="transaction_id"
-                    className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-300"
+                    className="mb-1.5 block text-[12px] font-medium text-[#d1d1d1]"
                   >
                     Transaction ID / Reference Code *
                   </label>
                   <div className="relative">
-                    <Hash className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                    <Hash className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#a3a3a3]" />
                     <input
                       id="transaction_id"
                       name="transaction_id"
@@ -979,17 +1151,15 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
                       value={transactionId}
                       onChange={(e) => setTransactionId(e.target.value)}
                       placeholder="e.g. 0009X8Y7Z or Fonepay PRN"
-                      className="h-12 w-full rounded-xl border border-[#243244] bg-[#0b1017] pl-10 pr-4 font-mono text-sm text-white placeholder-slate-500 outline-none transition focus:border-[#00b8d4]"
+                      className="h-12 w-full rounded-[10px] border border-[#333333] bg-[#111111] pl-10 pr-4 font-mono text-[14px] text-white placeholder-[#666666] outline-none transition focus:border-[#00b8d4]"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-300">
+                  <label className="mb-1.5 block text-[12px] font-medium text-[#d1d1d1]">
                     Payment Screenshot{" "}
-                    <span className="font-normal normal-case text-slate-500">
-                      (optional, speeds up approval)
-                    </span>
+                    <span className="text-[#a3a3a3]">(optional)</span>
                   </label>
                   <input
                     ref={fileInputRef}
@@ -1002,20 +1172,20 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
                   />
 
                   {screenshotPreview ? (
-                    <div className="flex items-center gap-3 rounded-xl border border-[#10b981]/40 bg-[#10b981]/10 p-3">
+                    <div className="flex items-center gap-3 rounded-[10px] border border-[#10b981]/40 bg-[#10b981]/10 p-3">
                       <img
                         src={screenshotPreview}
                         alt="Payment proof preview"
-                        className="h-16 w-16 rounded-lg border border-white/10 object-cover"
+                        className="h-16 w-16 rounded-lg object-cover"
                       />
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium text-white">
+                        <p className="truncate text-sm text-white">
                           {screenshotFile?.name}
                         </p>
                         <button
                           type="button"
                           onClick={() => fileInputRef.current?.click()}
-                          className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-[#00b8d4] hover:underline"
+                          className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-[#8ee8f5] hover:underline"
                         >
                           <Upload className="h-3 w-3" />
                           Change image
@@ -1025,7 +1195,7 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
                         type="button"
                         onClick={clearScreenshot}
                         aria-label="Remove screenshot"
-                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#243244] bg-[#0b1017] text-slate-400 hover:text-rose-400"
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#333333] text-[#a3a3a3] hover:text-white"
                       >
                         <X className="h-4 w-4" />
                       </button>
@@ -1034,27 +1204,24 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="flex w-full flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#2c3c50] bg-[#0b1017] px-4 py-6 text-center transition hover:border-[#00b8d4]"
+                      className="flex w-full flex-col items-center justify-center gap-1.5 rounded-[10px] border border-dashed border-[#5c5c5c] bg-[#111111] px-4 py-6 text-center transition hover:border-[#00b8d4]"
                     >
-                      <ImagePlus className="h-6 w-6 text-[#00b8d4]" />
-                      <span className="text-sm font-medium text-slate-200">
-                        Tap to upload payment screenshot
-                      </span>
-                      <span className="text-xs text-slate-500">
-                        PNG, JPG or WebP — max 5 MB
+                      <ImagePlus className="h-5 w-5 text-[#8ee8f5]" />
+                      <span className="text-[13px] font-medium text-[#d1d1d1]">
+                        Tap to upload screenshot (PNG / JPG / WebP)
                       </span>
                     </button>
                   )}
                 </div>
 
                 {pcStatus === "in_use" && (
-                  <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-200">
+                  <div className="flex items-start gap-2.5 rounded-[10px] border border-amber-500/35 bg-amber-500/10 p-3.5 text-[12px] text-amber-200">
                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
                     <span>
-                      The PS5 console is currently in use. You can submit now to
-                      queue up or{" "}
-                      <Link href="/book" className="font-bold underline">
-                        pre-book a future time slot
+                      The PS5 console is currently in use. Submit now to queue
+                      up or{" "}
+                      <Link href="/book" className="underline">
+                        pre-book a later slot
                       </Link>
                       .
                     </span>
@@ -1062,12 +1229,12 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
                 )}
 
                 {pcStatus === "offline" && (
-                  <div className="flex items-start gap-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3.5 text-xs text-rose-200">
+                  <div className="flex items-start gap-2.5 rounded-[10px] border border-rose-500/35 bg-rose-500/10 p-3.5 text-[12px] text-rose-200">
                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
                     <span>
-                      The PS5 console currently appears offline. Please check back
-                      shortly or reserve a future slot on{" "}
-                      <Link href="/book" className="font-bold underline">
+                      The PS5 console appears offline right now. Check back soon
+                      or reserve a slot on{" "}
+                      <Link href="/book" className="underline">
                         Book Time
                       </Link>
                       .
@@ -1076,7 +1243,7 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
                 )}
 
                 {submitError && (
-                  <div className="flex items-start gap-2.5 rounded-xl border border-rose-500/40 bg-rose-500/15 p-3.5 text-sm text-rose-200">
+                  <div className="flex items-start gap-2.5 rounded-[10px] border border-rose-500/40 bg-rose-500/15 p-3.5 text-[13px] text-rose-200">
                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
                     <span>{submitError}</span>
                   </div>
@@ -1085,198 +1252,136 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
                 <button
                   type="submit"
                   disabled={submitting || !selectedPackage}
-                  className="brand-btn-primary flex h-13 w-full items-center justify-center gap-2 rounded-xl font-display text-sm uppercase tracking-wider disabled:cursor-not-allowed disabled:opacity-50"
+                  className="brand-btn-primary flex h-12 w-full items-center justify-center gap-2 rounded-[10px] text-[14px] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {submitting ? (
                     <>
-                      <Loader2 className="h-5 w-5 animate-spin" />
-                      Submitting Booking...
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Submitting booking...
                     </>
                   ) : (
                     <>
-                      <Zap className="h-4 w-4" />
-                      I Have Paid — Start My Session
+                      <CheckCircle2 className="h-4 w-4" />
+                      I Have Paid — Submit Booking
                     </>
                   )}
                 </button>
               </div>
             </div>
           </form>
-        </section>
-
-        {/* ================================================================ */}
-        {/* TRUST & FEATURES (6 CLEAN CARDS)                                 */}
-        {/* ================================================================ */}
-        <section className="border-y border-[#1e2a38] bg-[#0e141c] py-16 sm:py-20">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6">
-            <ScrollReveal>
-              <div className="mb-12 text-center">
-                <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#00b8d4]">
-                  Why CloudRig Nepal
-                </p>
-                <h2 className="mt-2 font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
-                  Built for Trust &amp; Simplicity
-                </h2>
-              </div>
-            </ScrollReveal>
-
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {[
-                {
-                  icon: Cpu,
-                  title: "Play Without Buying a PS5",
-                  desc: "Our dedicated PS5 console handles all heavy graphics while your phone simply streams the live video.",
-                },
-                {
-                  icon: Smartphone,
-                  title: "No App Installation Required",
-                  desc: "Runs directly in Chrome or Safari. Zero APKs, zero Moonlight or Tailscale configuration.",
-                },
-                {
-                  icon: Wallet,
-                  title: "Pay with eSewa & Fonepay",
-                  desc: "Fast local QR payments in Nepalese Rupees (NPR) — no international card required.",
-                },
-                {
-                  icon: Monitor,
-                  title: "Easy Mobile Access",
-                  desc: "Rotate sideways, tap Fullscreen, and play comfortably right after approval.",
-                },
-                {
-                  icon: ShieldCheck,
-                  title: "Private Gaming Sessions",
-                  desc: "One player per rig with protected access links and automatic session lock on expiry.",
-                },
-                {
-                  icon: Lock,
-                  title: "Simple Time-Based Pricing",
-                  desc: "Pay strictly for the time you play: Rs 50, Rs 90, or Rs 160 with no monthly commitment.",
-                },
-              ].map((feat, i) => (
-                <ScrollReveal key={feat.title} delayMs={i * 50}>
-                  <div className="gaming-card gaming-card-hover flex h-full flex-col rounded-2xl p-6">
-                    <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#1e2a38] bg-[#0b1017] text-[#00b8d4]">
-                      <feat.icon className="h-5 w-5" />
-                    </div>
-                    <h3 className="mt-4 font-display text-base font-bold text-white">
-                      {feat.title}
-                    </h3>
-                    <p className="mt-1.5 text-sm leading-relaxed text-slate-400">
-                      {feat.desc}
-                    </p>
-                  </div>
-                </ScrollReveal>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* FAQ */}
-        <div className="mx-auto max-w-7xl px-4 sm:px-6">
-          <ScrollReveal>
-            <FaqSection />
-          </ScrollReveal>
         </div>
+      </section>
 
-        {/* ================================================================ */}
-        {/* CLEAN PROFESSIONAL FOOTER (Official Full Logo, NO Admin Link)    */}
-        {/* ================================================================ */}
-        <footer className="border-t border-[#1e2a38] bg-[#070a0f] py-12">
-          <div className="mx-auto grid max-w-7xl gap-8 px-4 sm:px-6 md:grid-cols-12">
-            <div className="md:col-span-5">
+      {/* ================================================================ */}
+      {/* 10. STRAIGHT ANSWERS FAQ (#questions)                            */}
+      {/* ================================================================ */}
+      <FaqSection />
+
+      {/* ================================================================ */}
+      {/* 11. FULL-BLEED SOLID BRAND CTA BAND (Marksverse #download slot)  */}
+      {/* ================================================================ */}
+      <section className="bg-[#00b8d4] py-20 text-[#061418] sm:py-24">
+        <div className="wrap flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
+          <div className="max-w-[30rem]">
+            <h2 className="font-display text-[clamp(2rem,4.6vw,3.5rem)] font-medium leading-[1.05] tracking-[-0.03em] text-[#061418]">
+              Pick a pack. Scan QR. Play.
+            </h2>
+            <p className="mt-3 text-[16px] leading-[1.5] text-[#082c34]">
+              Pay locally with eSewa or Fonepay in NPR and launch straight into
+              your session on any mobile or desktop browser.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <a
+              href="#checkout"
+              className="inline-flex h-12 items-center justify-center rounded-[10px] bg-[#171717] px-6 text-[14px] font-medium text-white transition hover:bg-[#262626]"
+            >
+              Start playing now
+            </a>
+            <Link
+              href="/book"
+              className="inline-flex h-12 items-center justify-center rounded-[10px] border border-[#061418]/40 px-6 text-[14px] font-medium text-[#061418] transition hover:border-[#061418]"
+            >
+              Pre-book a slot
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* ================================================================ */}
+      {/* 12. EDITORIAL FOOTER + GIANT WORDMARK (NO Admin Link)            */}
+      {/* ================================================================ */}
+      <footer className="bg-[#171717] pb-24 pt-16 sm:pb-8">
+        <div className="wrap">
+          <div className="flex flex-col justify-between gap-8 border-b border-[#333333] pb-10 md:flex-row md:items-start">
+            <div className="max-w-[42em] space-y-3">
               <img
                 src="/images/logo-full.png"
                 alt="CloudRig Nepal"
-                className="h-20 w-auto object-contain"
+                className="h-16 w-auto object-contain"
               />
-              <p className="mt-4 max-w-sm text-xs leading-relaxed text-slate-400">
-                Nepal&apos;s browser-based cloud PS5 gaming rental service. Pay
-                in NPR via eSewa or Fonepay QR and play directly on your phone
-                with zero downloads.
+              <p className="text-[12px] leading-[1.6] text-[#a3a3a3]">
+                CloudRig Nepal is an independent cloud PS5 gaming rental service
+                operated in Nepal. Not affiliated with, endorsed by, or
+                sponsored by Sony Interactive Entertainment or any third-party
+                game publishers or trademark owners.
               </p>
             </div>
 
-            <div className="md:col-span-3">
-              <p className="text-xs font-bold uppercase tracking-widest text-white">
-                Navigation
-              </p>
-              <ul className="mt-3 space-y-2 text-xs text-slate-400">
-                <li>
-                  <a href="#how-it-works" className="hover:text-[#00b8d4]">
-                    How It Works
-                  </a>
-                </li>
-                <li>
-                  <a href="#pricing" className="hover:text-[#00b8d4]">
-                    Pricing
-                  </a>
-                </li>
-                <li>
-                  <Link href="/book" className="hover:text-[#00b8d4]">
-                    Advance Booking
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/login" className="hover:text-[#00b8d4]">
-                    Customer Login
-                  </Link>
-                </li>
-                <li>
-                  <a href="#faq" className="hover:text-[#00b8d4]">
-                    FAQ
-                  </a>
-                </li>
-              </ul>
-            </div>
-
-            <div className="md:col-span-4">
-              <p className="text-xs font-bold uppercase tracking-widest text-white">
-                Payments &amp; Legal
-              </p>
-              <p className="mt-3 text-xs text-slate-400">
-                Accepted payments: <strong className="text-slate-200">eSewa</strong> &amp;{" "}
-                <strong className="text-slate-200">Fonepay QR</strong> (NPR).
-              </p>
-              <div className="mt-4 flex flex-wrap gap-5 text-xs text-slate-400">
-                <Link href="/privacy" className="hover:text-[#00b8d4]">
-                  Privacy Policy
-                </Link>
-                <Link href="/terms" className="hover:text-[#00b8d4]">
-                  Terms &amp; Conditions
-                </Link>
-              </div>
+            <div className="flex max-w-[30em] flex-wrap gap-x-6 gap-y-2 text-[13px] text-[#d1d1d1]">
+              <a href="#game" className="hover:text-white">
+                The experience
+              </a>
+              <a href="#how" className="hover:text-white">
+                How it works
+              </a>
+              <a href="#need" className="hover:text-white">
+                What you need
+              </a>
+              <a href="#price" className="hover:text-white">
+                Price
+              </a>
+              <a href="#questions" className="hover:text-white">
+                Questions
+              </a>
+              <Link href="/book" className="hover:text-white">
+                Book time
+              </Link>
+              <Link href="/login" className="hover:text-white">
+                Sign in
+              </Link>
+              <Link href="/privacy" className="hover:text-white">
+                Privacy
+              </Link>
+              <Link href="/terms" className="hover:text-white">
+                Terms
+              </Link>
             </div>
           </div>
 
-          <div className="mx-auto mt-10 max-w-7xl border-t border-[#1e2a38] px-4 pt-6 text-[11px] leading-relaxed text-slate-500 sm:px-6">
-            <p>
-              © {new Date().getFullYear()} CloudRig Nepal. Independent cloud
-              PS5 gaming rental service operated in Nepal. Not affiliated with,
-              endorsed by, or sponsored by Sony Interactive Entertainment or any
-              third-party game publishers or trademark owners.
-            </p>
+          {/* Giant Marksverse-style footer wordmark */}
+          <div className="footer-wordmark-wrap overflow-hidden pt-6 text-center">
+            <p className="footer-wordmark-text font-display">CloudRig</p>
           </div>
-        </footer>
-      </div>
+        </div>
+      </footer>
 
       {/* Floating Resume Active/Pending Session Pill */}
       <ResumeSessionBanner />
 
-      {/* Sticky Mobile Bottom Quick-Action Dock */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#1e2a38] bg-[#0a0e14]/95 px-3 pb-[max(0.65rem,env(safe-area-inset-bottom))] pt-2.5 backdrop-blur-md sm:hidden">
+      {/* Mobile Bottom Action Dock */}
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#333333] bg-[#171717]/95 px-3 pb-[max(0.65rem,env(safe-area-inset-bottom))] pt-2.5 backdrop-blur-md sm:hidden">
         <div className="flex items-center gap-2.5">
           <a
-            href="#pricing"
-            className="brand-btn-primary inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl font-display text-xs uppercase tracking-wider"
+            href="#checkout"
+            className="brand-btn-primary inline-flex h-11 flex-1 items-center justify-center rounded-[10px] text-[13px]"
           >
-            <Zap className="h-4 w-4" />
-            Play Now
+            Start Playing
           </a>
           <Link
             href="/book"
-            className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#2c3c50] bg-[#121a24] text-xs font-bold uppercase tracking-wider text-white"
+            className="inline-flex h-11 flex-1 items-center justify-center rounded-[10px] border border-[#5c5c5c] bg-transparent text-[13px] font-medium text-white"
           >
-            <CalendarClock className="h-4 w-4 text-[#00b8d4]" />
             Pre-Book
           </Link>
         </div>
@@ -1289,22 +1394,22 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
           onClick={() => setQrModalOpen(false)}
         >
           <div
-            className="relative w-full max-w-sm rounded-2xl border border-[#1e2a38] bg-[#121a24] p-6 text-center"
+            className="relative w-full max-w-sm rounded-[20px] border border-[#333333] bg-[#1c1c1c] p-6 text-center"
             onClick={(e) => e.stopPropagation()}
           >
             <button
               type="button"
               onClick={() => setQrModalOpen(false)}
               aria-label="Close QR modal"
-              className="absolute right-3.5 top-3.5 flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-slate-200 transition hover:bg-white/20"
+              className="absolute right-3.5 top-3.5 flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
             >
               <X className="h-5 w-5" />
             </button>
-            <h3 className="font-display text-xl font-bold text-white">
-              Scan to Pay{" "}
+            <h3 className="font-display text-[20px] font-medium text-white">
+              Scan to pay{" "}
               {selectedPackage ? formatNpr(selectedPackage.price_npr) : ""}
             </h3>
-            <p className="mt-1 text-xs text-slate-400">
+            <p className="mt-1 text-[12px] text-[#a3a3a3]">
               eSewa / Fonepay / Mobile Banking
             </p>
             <div className="mx-auto mt-5 inline-block rounded-xl bg-white p-3.5">
@@ -1314,7 +1419,7 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
                 className="h-64 w-64 object-contain sm:h-72 sm:w-72"
               />
             </div>
-            <p className="mt-4 text-xs text-slate-400">
+            <p className="mt-4 text-[12px] text-[#a3a3a3]">
               Screenshot this QR to scan from your wallet app on the same phone.
             </p>
           </div>

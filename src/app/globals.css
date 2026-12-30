@@ -1,88 +1,154 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-inter), system-ui, -apple-system, sans-serif;
-  --font-display: var(--font-space-grotesk), system-ui, -apple-system, sans-serif;
+  --font-sans: var(--font-inter), "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-inter), "Segoe UI", system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
 }
 
 :root {
   color-scheme: dark;
-  --bg-page: #0a0e14;
-  --bg-band: #0e141c;
-  --bg-card: #121a24;
-  --border-card: #1e2a38;
-  --brand-cyan: #00b8d4;
-  --brand-cyan-hover: #22cbe4;
+  --bg-page: #171717;
+  --bg-surface: #1c1c1c;
+  --bg-weak: #262626;
+  --stroke-soft: #333333;
+  --stroke-sub: #5c5c5c;
+  --brand-primary: #00b8d4;
+  --brand-primary-dark: #0095ad;
+  --brand-tint: #8ee8f5;
+  --brand-alpha: rgba(0, 184, 212, 0.16);
+  --text-strong: #ffffff;
+  --text-sub: #d1d1d1;
+  --text-soft: #a3a3a3;
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 html {
   scroll-behavior: smooth;
+  scroll-padding-top: 84px;
   background-color: var(--bg-page);
   overflow-x: hidden;
 }
 
 body {
   background-color: var(--bg-page);
-  color: #f1f5f9;
+  color: var(--text-strong);
+  font-family: var(--font-inter), "Segoe UI", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
   overflow-x: hidden;
 }
 
-/* Clean, solid, trustworthy background — zero AI neon gradients */
+/* Exact Marksverse global container */
+.wrap {
+  width: min(100% - 40px, 1200px);
+  margin-inline: auto;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
 .gaming-grid-bg {
   background-color: var(--bg-page);
 }
 
 .gaming-card,
 .glass-card {
-  background-color: var(--bg-card);
-  border: 1px solid var(--border-card);
-}
-
-.gaming-card-hover {
-  transition: border-color 180ms ease, background-color 180ms ease;
-}
-.gaming-card-hover:hover {
-  border-color: #2f4358;
-  background-color: #151f2b;
-}
-
-/* Solid brand color accent matching the CloudRig Nepal logo (no gradient) */
-.brand-gradient-text {
-  color: #00b8d4;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--stroke-soft);
 }
 
 .brand-btn-primary {
-  background-color: #00b8d4;
-  color: #04151a;
-  font-weight: 800;
-  transition: background-color 160ms ease, transform 140ms ease;
+  background-color: var(--brand-primary);
+  color: #061418;
+  font-weight: 600;
+  transition: background-color 180ms ease, transform 150ms var(--ease-out-expo);
 }
 .brand-btn-primary:hover {
-  background-color: #22cbe4;
+  background-color: var(--brand-tint);
 }
 .brand-btn-primary:active {
   transform: scale(0.985);
 }
 
+/* Marquee band (Pick · Pay · Play) */
+@keyframes marquee-scroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.marquee-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: marquee-scroll 26s linear infinite;
+}
+
+/* Walkthrough macOS-style window shadow */
+.walk-window {
+  background-color: #1c1c1c;
+  border: 1px solid #333333;
+  border-radius: 20px;
+  box-shadow: 0 40px 80px -32px rgba(0, 0, 0, 0.8);
+}
+
+/* Editorial gallery shot zoom */
+.shot-img {
+  transition: transform 700ms var(--ease-out-expo);
+}
+.group:hover .shot-img {
+  transform: scale(1.04);
+}
+
 /* Scroll-triggered reveal */
 .reveal-hidden {
   opacity: 0;
-  transform: translateY(16px);
-  transition: opacity 520ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform: translateY(20px);
+  transition: opacity 650ms var(--ease-out-expo),
+    transform 650ms var(--ease-out-expo);
 }
 .reveal-visible {
   opacity: 1;
   transform: translateY(0);
 }
 
+/* Native details FAQ rotation */
+.faq-item[open] .faq-plus {
+  transform: rotate(45deg);
+}
+.faq-plus {
+  transition: transform 280ms var(--ease-out-expo);
+}
+
+/* Subtle giant container-query footer wordmark */
+.footer-wordmark-wrap {
+  container-type: inline-size;
+}
+.footer-wordmark-text {
+  font-size: 16cqw;
+  line-height: 0.92;
+  letter-spacing: -0.06em;
+  font-weight: 600;
+  color: #262626;
+  user-select: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .marquee-track {
+    animation: none;
+  }
   .reveal-hidden {
     opacity: 1;
     transform: none;
+  }
+  .shot-img {
+    transition: none;
   }
 }
 
@@ -94,7 +160,7 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #263547;
+  background: #333333;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {

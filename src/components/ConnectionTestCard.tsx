@@ -65,23 +65,23 @@ export function ConnectionTestCard() {
     result?.rating === "Excellent"
       ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
       : result?.rating === "Good"
-      ? "border-cyan-400/40 bg-cyan-500/15 text-cyan-300"
+      ? "border-[#00b8d4]/40 bg-[#00b8d4]/15 text-[#8ee8f5]"
       : result?.rating === "Fair"
       ? "border-amber-400/40 bg-amber-500/15 text-amber-300"
       : "border-rose-400/40 bg-rose-500/15 text-rose-300";
 
   return (
-    <section className="mb-8 rounded-2xl border border-[#1e2a38] bg-[#121a24] p-5 sm:p-6">
+    <section className="rounded-[20px] border border-[#333333] bg-[#171717] p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-start gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#1e2a38] bg-[#0b1017] text-[#00b8d4]">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] border border-[#333333] bg-[#1c1c1c] text-[#8ee8f5]">
             <Gauge className="h-5 w-5" />
           </div>
           <div>
-            <h2 className="font-display text-lg font-bold text-white">
-              Test Your Connection First
+            <h2 className="font-display text-[18px] font-medium text-white">
+              Test your connection first
             </h2>
-            <p className="mt-0.5 text-xs text-slate-400">
+            <p className="mt-0.5 text-[13px] text-[#a3a3a3]">
               Check real latency &amp; jitter from your device to CloudRig Nepal
               before booking a slot.
             </p>
@@ -92,7 +92,7 @@ export function ConnectionTestCard() {
           type="button"
           disabled={testing}
           onClick={runTest}
-          className="inline-flex h-11 items-center gap-2 rounded-xl border border-[#00b8d4]/40 bg-[#00b8d4]/10 px-5 text-xs font-bold uppercase tracking-wider text-[#00b8d4] transition hover:bg-[#00b8d4]/20 disabled:opacity-50"
+          className="inline-flex h-11 items-center gap-2 rounded-[10px] border border-[#5c5c5c] bg-transparent px-5 text-[13px] font-medium text-white transition hover:border-[#00b8d4] hover:bg-[#00b8d4]/10 disabled:opacity-50"
         >
           {testing ? (
             <>
@@ -101,8 +101,8 @@ export function ConnectionTestCard() {
             </>
           ) : (
             <>
-              <Wifi className="h-4 w-4" />
-              Run Speed & Ping Test
+              <Wifi className="h-4 w-4 text-[#8ee8f5]" />
+              Run Speed &amp; Ping Test
             </>
           )}
         </button>
@@ -112,39 +112,39 @@ export function ConnectionTestCard() {
 
       {result && (
         <div className="mt-4 grid gap-3 sm:grid-cols-4">
-          <div className="rounded-2xl border border-white/10 bg-black/35 p-3.5">
-            <p className="text-[11px] uppercase tracking-wider text-slate-400">
+          <div className="rounded-[12px] border border-[#333333] bg-[#1c1c1c] p-3.5">
+            <p className="text-[11px] uppercase tracking-wider text-[#a3a3a3]">
               Avg Ping
             </p>
-            <p className="mt-1 font-mono text-2xl font-bold text-white">
+            <p className="tabular mt-1 font-mono text-2xl font-semibold text-white">
               {result.avgMs}
-              <span className="ml-1 text-xs text-slate-400">ms</span>
+              <span className="ml-1 text-xs text-[#a3a3a3]">ms</span>
             </p>
           </div>
-          <div className="rounded-2xl border border-white/10 bg-black/35 p-3.5">
-            <p className="text-[11px] uppercase tracking-wider text-slate-400">
+          <div className="rounded-[12px] border border-[#333333] bg-[#1c1c1c] p-3.5">
+            <p className="text-[11px] uppercase tracking-wider text-[#a3a3a3]">
               Jitter
             </p>
-            <p className="mt-1 font-mono text-2xl font-bold text-cyan-300">
+            <p className="tabular mt-1 font-mono text-2xl font-semibold text-[#8ee8f5]">
               {result.jitterMs}
-              <span className="ml-1 text-xs text-slate-400">ms</span>
+              <span className="ml-1 text-xs text-[#a3a3a3]">ms</span>
             </p>
           </div>
-          <div className="rounded-2xl border border-white/10 bg-black/35 p-3.5">
-            <p className="text-[11px] uppercase tracking-wider text-slate-400">
+          <div className="rounded-[12px] border border-[#333333] bg-[#1c1c1c] p-3.5">
+            <p className="text-[11px] uppercase tracking-wider text-[#a3a3a3]">
               Range
             </p>
-            <p className="mt-1 font-mono text-base font-bold text-slate-200">
+            <p className="tabular mt-1 font-mono text-base font-semibold text-[#e6e6e6]">
               {result.minMs}–{result.maxMs} ms
             </p>
           </div>
-          <div className="flex flex-col justify-center rounded-2xl border border-white/10 bg-black/35 p-3.5">
+          <div className="flex flex-col justify-center rounded-[12px] border border-[#333333] bg-[#1c1c1c] p-3.5">
             <span
-              className={`w-fit rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${badgeColor}`}
+              className={`w-fit rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${badgeColor}`}
             >
               {result.rating}
             </span>
-            <p className="mt-1.5 text-[11px] leading-snug text-slate-300">
+            <p className="mt-1.5 text-[11px] leading-snug text-[#d1d1d1]">
               {result.note}
             </p>
           </div>
