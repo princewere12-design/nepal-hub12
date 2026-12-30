@@ -26,6 +26,8 @@ import {
 } from "lucide-react";
 import { StatusBadge } from "./StatusBadge";
 import { LiveGamingActivity } from "./LiveGamingActivity";
+import { ViceHeroArt } from "./ViceHeroArt";
+import { ConnectionTestCard } from "./ConnectionTestCard";
 import { formatDurationLabel, formatNpr } from "@/lib/format";
 import type { PackageRow, PcStatus, PublicStatusResponse } from "@/lib/types";
 
@@ -263,67 +265,77 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 pb-20 pt-8 sm:px-6 sm:pt-12">
-        {/* Hero Section */}
-        <section className="mb-10 text-center sm:mb-12">
-          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-3.5 py-1.5 text-xs font-semibold text-emerald-200 backdrop-blur">
-            <Sparkles className="h-3.5 w-3.5 text-emerald-300" />
-            <span>Instant Browser Streaming • No App Install</span>
-          </div>
+      <main className="mx-auto max-w-6xl px-4 pb-20 pt-6 sm:px-6 sm:pt-8">
+        {/* Cinematic Vice-City Inspired Hero Banner (marksverse-style layout) */}
+        <section className="relative mb-8 overflow-hidden rounded-[2rem] border border-white/15 px-5 py-12 text-center shadow-2xl shadow-black/70 sm:mb-10 sm:px-10 sm:py-16">
+          <ViceHeroArt />
 
-          <h1 className="mx-auto max-w-3xl font-display text-4xl font-bold leading-[1.08] tracking-tight text-white sm:text-6xl">
-            Play PC Games on Your{" "}
-            <span className="bg-gradient-to-r from-emerald-300 via-teal-300 to-cyan-300 bg-clip-text text-transparent">
-              Mobile Browser
-            </span>
-          </h1>
-          <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-slate-400 sm:text-base">
-            Pick a time pack, scan the eSewa / Fonepay QR, and launch directly
-            into a live fullscreen PC game session right inside Chrome or
-            Safari.
-          </p>
+          <div className="relative z-10">
+            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-[#ff7a45]/40 bg-black/45 px-4 py-1.5 text-xs font-semibold text-[#ffe0cc] backdrop-blur-md">
+              <Sparkles className="h-3.5 w-3.5 text-[#ff7a45]" />
+              <span>Direct Launch • Zero App Install • Real Gaming PC</span>
+            </div>
 
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
-            <StatusBadge
-              status={pcStatus}
-              remainingSeconds={remainingSeconds}
-            />
-            <Link
-              href="/book"
-              className="inline-flex h-10 items-center gap-2 rounded-full bg-gradient-to-r from-emerald-400 to-cyan-400 px-5 font-display text-xs font-bold uppercase tracking-wide text-slate-950 shadow-lg shadow-emerald-500/25 transition hover:brightness-110"
-            >
-              BOOK YOUR GAMING TIME
-            </Link>
-            <Link
-              href="/login"
-              className="inline-flex h-10 items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 text-xs font-semibold text-white transition hover:bg-white/10"
-            >
-              Continue with Google / Login
-            </Link>
-          </div>
+            <h1 className="mx-auto max-w-3xl font-display text-4xl font-extrabold leading-[1.06] tracking-tight text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.65)] sm:text-6xl">
+              Play{" "}
+              <span className="vice-gradient-text">Next-Gen PC Games</span>{" "}
+              on Your Phone
+            </h1>
+            <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-slate-200/90 drop-shadow sm:text-base">
+              Skip consoles and downloads. Book a slot in NPR via eSewa, Fonepay
+              or Khalti and launch directly into the game fullscreen right inside
+              Chrome or Safari.
+            </p>
 
-          {statusError && (
-            <p className="mt-2.5 text-xs text-amber-400">{statusError}</p>
-          )}
-
-          {/* Feature Highlights Strip */}
-          <div className="mx-auto mt-6 flex max-w-2xl flex-wrap items-center justify-center gap-2 text-[11px] font-medium text-slate-300 sm:gap-3 sm:text-xs">
-            {[
-              { icon: Gauge, text: "Low-Latency 60 FPS" },
-              { icon: Wallet, text: "eSewa & Fonepay QR" },
-              { icon: Smartphone, text: "Works on Any Phone" },
-              { icon: ShieldCheck, text: "Private Dedicated Session" },
-            ].map((item) => (
-              <span
-                key={item.text}
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 backdrop-blur"
+            <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+              <Link
+                href="/book"
+                className="vice-btn-primary inline-flex h-12 items-center gap-2 rounded-2xl px-6 font-display text-sm font-extrabold uppercase tracking-wide transition active:scale-[0.98]"
               >
-                <item.icon className="h-3.5 w-3.5 text-cyan-300" />
-                {item.text}
-              </span>
-            ))}
+                <Zap className="h-4 w-4" />
+                BOOK YOUR GAMING TIME
+              </Link>
+              <Link
+                href="/login"
+                className="inline-flex h-12 items-center gap-2 rounded-2xl border border-white/25 bg-black/45 px-5 text-sm font-semibold text-white backdrop-blur-md transition hover:border-[#00e5ff]/60 hover:bg-black/65"
+              >
+                Continue with Google
+              </Link>
+            </div>
+
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+              <StatusBadge
+                status={pcStatus}
+                remainingSeconds={remainingSeconds}
+              />
+            </div>
+
+            {statusError && (
+              <p className="mt-2.5 text-xs text-amber-300">{statusError}</p>
+            )}
+
+            {/* Feature Highlights Strip */}
+            <div className="mx-auto mt-7 flex max-w-2xl flex-wrap items-center justify-center gap-2 text-[11px] font-semibold text-slate-100 sm:gap-3 sm:text-xs">
+              {[
+                { icon: Gauge, text: "Direct 60 FPS WebRTC" },
+                { icon: Wallet, text: "eSewa • Fonepay • Khalti" },
+                { icon: Smartphone, text: "Android, iPhone & PC" },
+                { icon: ShieldCheck, text: "Private Locked Session" },
+              ].map((item) => (
+                <span
+                  key={item.text}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/45 px-3 py-1.5 backdrop-blur-md"
+                >
+                  <item.icon className="h-3.5 w-3.5 text-[#00e5ff]" />
+                  {item.text}
+                </span>
+              ))}
+            </div>
           </div>
         </section>
+
+        {/* Built-in Connection & Ping Check Tool */}
+        <ConnectionTestCard />
 
         {/* Real-Time Live Gaming Activity & PC Availability */}
         <LiveGamingActivity />
@@ -783,18 +795,36 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
         </form>
       </main>
 
-      <footer className="border-t border-white/[0.07] bg-[#05070c]/85 py-6">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 text-xs text-slate-500 sm:px-6">
-          <div className="flex items-center gap-2">
-            <Gamepad2 className="h-4 w-4 text-emerald-400" />
-            <span>CloudRig.np — Instant Mobile-Browser PC Gaming</span>
+      <footer className="border-t border-white/[0.08] bg-[#06040d]/90 py-8">
+        <div className="mx-auto max-w-6xl space-y-3 px-4 text-xs text-slate-400 sm:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Gamepad2 className="h-4 w-4 text-[#ff2e93]" />
+              <span className="font-semibold text-white">
+                CloudRig.np — Instant Mobile-Browser PC Gaming
+              </span>
+            </div>
+            <div className="flex items-center gap-4">
+              <Link href="/book" className="hover:text-[#00e5ff]">
+                Book Time
+              </Link>
+              <Link href="/login" className="hover:text-[#00e5ff]">
+                Account
+              </Link>
+              <Link
+                href="/admin"
+                className="font-medium text-slate-300 transition hover:text-[#ff7a45]"
+              >
+                Admin Portal →
+              </Link>
+            </div>
           </div>
-          <Link
-            href="/admin"
-            className="font-medium text-slate-400 transition hover:text-emerald-300"
-          >
-            Admin Portal →
-          </Link>
+          <p className="text-[11px] leading-relaxed text-slate-500">
+            Independent cloud gaming PC rental service operated in Nepal. Not
+            affiliated with, endorsed by, or sponsored by any third-party game
+            publishers or trademark holders. All trademarks belong to their
+            respective owners.
+          </p>
         </div>
       </footer>
 

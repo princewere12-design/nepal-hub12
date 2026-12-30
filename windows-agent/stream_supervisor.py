@@ -106,19 +106,49 @@ def is_port_open(port: int, host: str = "127.0.0.1") -> bool:
         return s.connect_ex((host, port)) == 0
 
 
+DEFAULT_HOST_ID = "4081161355"
+DEFAULT_APP_ID = "714343245"
+TARGET_APP_TITLE = "vodka"
+
+
+def build_direct_stream_url(base_url: str) -> str:
+    """Appends Moonlight Web direct-launch params so players skip the host/app picker."""
+    clean = base_url.rstrip("/")
+    host_id = DEFAULT_HOST_ID
+    app_id = DEFAULT_APP_ID
+    try:
+        res = requests.get(
+            f"http://127.0.0.1:{MOONLIGHT_PORT}/api/apps",
+            params={"host_id": host_id},
+            timeout=4,
+        )
+        if res.ok:
+            data = res.json()
+            apps = data.get("apps") or []
+            for app in apps:
+                title = str(app.get("title", "")).lower()
+                if TARGET_APP_TITLE in title and app.get("app_id"):
+                    app_id = str(app["app_id"])
+                    break
+    except Exception:
+        pass
+    return f"{clean}/stream.html?hostId={host_id}&appId={app_id}"
+
+
 def sync_stream_url_to_api(api_url: str, secret: str, stream_url: str, logger: logging.Logger) -> bool:
+    direct_url = build_direct_stream_url(stream_url)
     endpoint = f"{api_url}/api/agent/stream-url"
     headers = {"X-AGENT-SECRET": secret, "Content-Type": "application/json"}
     for attempt in range(1, 4):
         try:
             res = requests.post(
                 endpoint,
-                json={"stream_url": stream_url},
+                json={"stream_url": direct_url},
                 headers=headers,
                 timeout=12,
             )
             if res.ok:
-                logger.info("Synced live stream URL to website: %s", stream_url)
+                logger.info("Synced direct stream URL to website: %s", direct_url)
                 return True
             logger.warning(
                 "Stream URL sync attempt %d returned HTTP %s: %s",
