@@ -1016,7 +1016,7 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
             <div className="rounded-[20px] border border-[#333333] bg-[#171717] p-6 lg:col-span-5">
               <div className="mb-4 flex items-center justify-between">
                 <h3 className="font-display text-[18px] font-medium text-white">
-                  eSewa / Fonepay QR
+                  Khalti / eSewa / Fonepay QR
                 </h3>
                 <span className="rounded-md bg-[#10b981]/15 px-2.5 py-0.5 text-[11px] font-medium text-[#10b981]">
                   Verified
@@ -1360,7 +1360,7 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
           </div>
 
           {/* Giant Marksverse-style footer wordmark */}
-          <div className="footer-wordmark-wrap overflow-hidden pt-6 text-center">
+          <div className="footer-wordmark-wrap overflow-hidden pb-3 pt-6 text-center">
             <p className="footer-wordmark-text font-display">CloudRig</p>
           </div>
         </div>
