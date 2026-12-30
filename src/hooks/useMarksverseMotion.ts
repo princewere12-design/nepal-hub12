@@ -268,7 +268,13 @@ export function useMarksverseMotion(rootRef: RefObject<HTMLDivElement | null>) {
             duration: 0.8,
             ease: EXPO_OUT,
             stagger: 0.07,
-            scrollTrigger: { trigger: container, start: "top 84%", once: true },
+            clearProps: "transform,opacity,visibility",
+            scrollTrigger: {
+              trigger: container,
+              start: "top 90%",
+              once: true,
+              invalidateOnRefresh: true,
+            },
           });
         });
 
@@ -355,7 +361,18 @@ export function useMarksverseMotion(rootRef: RefObject<HTMLDivElement | null>) {
 
         document.fonts?.ready.then(() => ScrollTrigger.refresh());
 
+        // Recalculate ScrollTrigger positions whenever async content (e.g.
+        // LiveGamingActivity, ConnectionTestCard, FAQ accordions) resizes page
+        let refreshTimer: number | undefined;
+        const ro = new ResizeObserver(() => {
+          window.clearTimeout(refreshTimer);
+          refreshTimer = window.setTimeout(() => ScrollTrigger.refresh(), 120);
+        });
+        ro.observe(root);
+
         return () => {
+          window.clearTimeout(refreshTimer);
+          ro.disconnect();
           magneticCleanups.forEach((fn) => fn());
           delete root.dataset.motion;
           delete root.dataset.walk;

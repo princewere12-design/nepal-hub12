@@ -1354,7 +1354,7 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
         className="bg-[#00b8d4] py-20 text-[#061418] sm:py-24"
       >
         <div className="wrap flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
-          <div className="max-w-[30rem]">
+          <div className="max-w-[38rem]">
             <h2
               data-reveal
               className="font-display text-[clamp(2rem,4.6vw,3.5rem)] font-medium leading-[1.05] tracking-[-0.03em] text-[#061418]"

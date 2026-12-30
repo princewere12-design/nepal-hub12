@@ -323,8 +323,10 @@ body {
   min-height: 0;
 }
 [data-walk="pinned"] .walk-screen {
+  z-index: 1;
+  background: #1c1c1c;
   opacity: 0;
-  transition: opacity 0.45s var(--ease-out-expo),
+  transition: opacity 0.28s var(--ease-out-expo),
     transform 0.7s var(--ease-out-expo);
   pointer-events: none;
   position: absolute;
@@ -335,6 +337,7 @@ body {
   transform: translateY(-24px) scale(0.98);
 }
 [data-walk="pinned"] .walk-screen[data-state="active"] {
+  z-index: 2;
   opacity: 1;
   transform: none;
 }
