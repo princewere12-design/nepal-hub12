@@ -23,11 +23,30 @@ import { StatusBadge } from "./StatusBadge";
 import { LiveGamingActivity } from "./LiveGamingActivity";
 import { ConnectionTestCard } from "./ConnectionTestCard";
 import { FaqSection } from "./FaqSection";
-import { ScrollReveal } from "./ScrollReveal";
-import { ScrollProgressBar } from "./ScrollProgressBar";
 import { ResumeSessionBanner } from "./ResumeSessionBanner";
-import { formatCountdownMMSS, formatDurationLabel, formatNpr } from "@/lib/format";
+import { MaskedChars, MaskedLines } from "./SplitTextHelpers";
+import { useMarksverseMotion } from "@/hooks/useMarksverseMotion";
+import { formatDurationLabel, formatNpr } from "@/lib/format";
 import type { PackageRow, PcStatus, PublicStatusResponse } from "@/lib/types";
+
+const WALK_STEPS = [
+  {
+    title: "Pick your gaming time",
+    body: "Choose 30 minutes, 1 hour, or 2 hours priced clearly in NPR. Check the live console strip first so you know when the PS5 is open.",
+  },
+  {
+    title: "Pay with Khalti, eSewa or Fonepay",
+    body: "Scan the large QR code using Khalti, eSewa, Fonepay, or any mobile banking app and paste your Transaction ID.",
+  },
+  {
+    title: "Quick verification & handoff",
+    body: "Keep your waiting screen open. Once your payment reference is confirmed, your private browser stream unlocks automatically in 1 to 2 minutes.",
+  },
+  {
+    title: "Play fullscreen until time runs out",
+    body: "Rotate sideways, tap Fullscreen, and play straight inside your browser. Your server-synced countdown keeps track of every minute — return anytime to book again.",
+  },
+];
 
 interface CustomerBookingAppProps {
   initialData: PublicStatusResponse | null;
@@ -35,7 +54,10 @@ interface CustomerBookingAppProps {
 
 export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
   const router = useRouter();
+  const rootRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useMarksverseMotion(rootRef);
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -241,8 +263,21 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
   };
 
   return (
-    <div className="min-h-[100dvh] bg-[#171717] text-white">
-      <ScrollProgressBar />
+    <div ref={rootRef} className="min-h-[100dvh] bg-[#171717] text-white">
+      {/* Exact Marksverse GSAP-scrubbed scroll progress bar */}
+      <div
+        className="scroll-progress"
+        data-scroll-progress
+        aria-hidden="true"
+      />
+
+      {/* Exact Marksverse full-screen count-up curtain loader */}
+      <div data-loader className="loader" aria-hidden="true">
+        <span data-loader-count data-count-to="60" className="tabular">
+          00
+        </span>
+        <span className="loader-unit font-display font-medium">minutes</span>
+      </div>
 
       {/* ================================================================ */}
       {/* 0. ANNOUNCEMENT BAR (Exact Marksverse 40px top strip)            */}
@@ -376,7 +411,7 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
           <div className="wrap relative z-10 py-20 sm:py-24">
             <div className="max-w-[580px]">
               {/* Official brand mark + label */}
-              <div className="mb-5 flex items-center gap-3">
+              <div data-hero-fade className="mb-5 flex items-center gap-3">
                 <img
                   src="/images/logo-mark.png"
                   alt="CloudRig Nepal Mark"
@@ -388,19 +423,28 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
               </div>
 
               <h1
+                data-hero-title
                 className="font-display text-[clamp(2.5rem,5.6vw,4.75rem)] font-medium leading-[0.98] tracking-[-0.035em] text-white [text-wrap:balance]"
                 style={{ textShadow: "0 2px 24px rgba(23,23,23,0.65)" }}
               >
-                YOUR GAMES. YOUR WORLD. ANYWHERE.
+                <MaskedLines
+                  lines={["YOUR GAMES.", "YOUR WORLD.", "ANYWHERE."]}
+                />
               </h1>
 
-              <p className="mt-6 max-w-[34em] text-[clamp(1.02rem,1.5vw,1.25rem)] font-normal leading-[1.5] text-[#e6e6e6]">
+              <p
+                data-hero-fade
+                className="mt-6 max-w-[34em] text-[clamp(1.02rem,1.5vw,1.25rem)] font-normal leading-[1.5] text-[#e6e6e6]"
+              >
                 Experience powerful PS5 gaming directly from your browser. No
                 expensive console required. Just connect, play, and enjoy.
               </p>
 
               {/* Translucent dark announcement/price pill (Marksverse signature) */}
-              <div className="mt-7 inline-flex max-w-full flex-wrap items-center gap-2.5 rounded-[10px] border border-white/25 bg-[#0b0b0b]/70 px-3 py-2 text-[13px] backdrop-blur-sm">
+              <div
+                data-hero-fade
+                className="mt-7 inline-flex max-w-full flex-wrap items-center gap-2.5 rounded-[10px] border border-white/25 bg-[#0b0b0b]/70 px-3 py-2 text-[13px] backdrop-blur-sm"
+              >
                 <span className="rounded-[6px] bg-[#00b8d4] px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-[#061418]">
                   NPR
                 </span>
@@ -413,15 +457,20 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
               </div>
 
               {/* Primary / Secondary CTA Row */}
-              <div className="mt-7 flex flex-wrap items-center gap-3">
+              <div
+                data-hero-fade
+                className="mt-7 flex flex-wrap items-center gap-3"
+              >
                 <a
                   href="#checkout"
+                  data-magnetic
                   className="brand-btn-primary inline-flex h-12 items-center justify-center rounded-[10px] px-5 text-[14px]"
                 >
                   START PLAYING
                 </a>
                 <a
                   href="#game"
+                  data-magnetic
                   className="inline-flex h-12 items-center justify-center rounded-[10px] border border-[#5c5c5c] bg-[#0b0b0b]/70 px-5 text-[14px] font-medium text-white transition hover:border-white"
                 >
                   EXPLORE CLOUDRIG
@@ -439,7 +488,10 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
 
         {/* Embedded Live 24-Hour Console Availability Strip (Marksverse signature) */}
         <figure className="wrap mt-6">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#a3a3a3]">
+          <div
+            data-rail-meta
+            className="mb-3 flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#a3a3a3]"
+          >
             <span className="tabular">
               It is <strong className="font-medium text-white">{nowClockLabel || "—"}</strong>{" "}
               in Nepal (NPT)
@@ -469,7 +521,7 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
                 <div
                   key={hour}
                   title={`${hour}:00 NPT`}
-                  className={`rounded-[3px] transition-all sm:rounded-[6px] ${
+                  className={`rail-cell rounded-[3px] transition-colors sm:rounded-[6px] ${
                     isNow
                       ? isPlayingNow
                         ? "h-full bg-[#f59e0b]"
@@ -485,7 +537,10 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
             })}
           </div>
 
-          <div className="mt-2 flex items-center justify-between font-mono text-[10px] text-[#a3a3a3]">
+          <div
+            data-rail-meta
+            className="mt-2 flex items-center justify-between font-mono text-[10px] text-[#a3a3a3]"
+          >
             <span>12 am</span>
             <span>6 am</span>
             <span>12 pm</span>
@@ -493,7 +548,10 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
             <span>12 am</span>
           </div>
 
-          <div className="mt-5 flex flex-wrap items-center gap-2.5">
+          <div
+            data-rail-meta
+            className="mt-5 flex flex-wrap items-center gap-2.5"
+          >
             <span className="mr-1 text-[13px] text-[#a3a3a3]">
               Quick pack — tap to book:
             </span>
@@ -515,18 +573,16 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
       </section>
 
       {/* ================================================================ */}
-      {/* 3. MARQUEE TICKER BAND (Pick · Pay · Play)                       */}
+      {/* 3. VELOCITY-REACTIVE MARQUEE BAND (Pick · Pay · Play)            */}
       {/* ================================================================ */}
-      <div className="overflow-hidden border-t border-[#333333] bg-[#171717] py-[clamp(20px,3vw,36px)]">
-        <div className="marquee-track items-center gap-10 font-display text-[clamp(2.5rem,7vw,6rem)] font-medium leading-none tracking-[-0.04em] text-white">
+      <div
+        className="band border-t border-[#333333] bg-[#171717]"
+        aria-hidden="true"
+      >
+        <div className="band-track font-display text-white" data-band-track>
           {Array.from({ length: 8 }).map((_, i) => (
-            <span key={i} className="inline-flex items-center gap-10 whitespace-nowrap">
-              <span>Pick</span>
-              <span className="h-3 w-3 rounded-full bg-[#00b8d4] sm:h-4 sm:w-4" />
-              <span>Pay</span>
-              <span className="h-3 w-3 rounded-full bg-[#00b8d4] sm:h-4 sm:w-4" />
-              <span>Play</span>
-              <span className="h-3 w-3 rounded-full bg-[#00b8d4] sm:h-4 sm:w-4" />
+            <span key={i}>
+              Pick <i /> Pay <i /> Play <i />
             </span>
           ))}
         </div>
@@ -540,110 +596,133 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
         className="scroll-mt-24 border-t border-[#333333] bg-[#171717] py-20 sm:py-28"
       >
         <div className="wrap">
-          <ScrollReveal>
-            <div className="mb-12 grid gap-6 lg:grid-cols-2 lg:items-end lg:gap-20">
-              <h2 className="font-display text-[clamp(2rem,4.6vw,3.5rem)] font-medium leading-[1.05] tracking-[-0.03em] text-white">
-                One console. Full action.
-              </h2>
-              <p className="max-w-[34em] text-[clamp(1.0625rem,1.5vw,1.25rem)] leading-[1.5] text-[#d1d1d1]">
-                The game runs live on our dedicated PS5 console in Nepal and
-                streams fullscreen straight to your mobile or laptop browser.
-                Nothing to download on your phone.
-              </p>
-            </div>
-          </ScrollReveal>
+          <div className="mb-12 grid gap-6 lg:grid-cols-2 lg:items-end lg:gap-20">
+            <h2
+              data-reveal
+              className="font-display text-[clamp(2rem,4.6vw,3.5rem)] font-medium leading-[1.05] tracking-[-0.03em] text-white"
+            >
+              <MaskedLines lines={["One console. Full action."]} />
+            </h2>
+            <p className="max-w-[34em] text-[clamp(1.0625rem,1.5vw,1.25rem)] leading-[1.5] text-[#d1d1d1]">
+              The game runs live on our dedicated PS5 console in Nepal and
+              streams fullscreen straight to your mobile or laptop browser.
+              Nothing to download on your phone.
+            </p>
+          </div>
 
-          <div className="grid gap-5 sm:grid-cols-2">
+          <div data-rows className="grid gap-5 sm:grid-cols-2">
             {/* Full-span wide 21/9 cinematic showcase */}
-            <ScrollReveal className="sm:col-span-2">
-              <figure className="group relative aspect-[16/9] overflow-hidden rounded-[20px] border border-[#333333] bg-[#1c1c1c] sm:aspect-[21/9]">
-                <img
-                  src="/images/racing-night.jpg"
-                  alt="Midnight open-world street racing scene"
-                  className="shot-img h-full w-full object-cover"
-                />
-                <figcaption className="absolute bottom-4 left-4 rounded-full border border-white/15 bg-[#171717]/80 px-4 py-1.5 text-[12px] font-medium text-white backdrop-blur-md">
-                  Direct WebRTC streaming · 1080p 60 FPS target
-                </figcaption>
-              </figure>
-            </ScrollReveal>
+            <figure className="group relative aspect-[16/9] overflow-hidden rounded-[20px] border border-[#333333] bg-[#1c1c1c] sm:col-span-2 sm:aspect-[21/9]">
+              <img
+                src="/images/racing-night.jpg"
+                alt="Midnight open-world street racing scene"
+                className="shot-img h-full w-full object-cover"
+              />
+              <figcaption className="absolute bottom-4 left-4 rounded-full border border-white/15 bg-[#171717]/80 px-4 py-1.5 text-[12px] font-medium text-white backdrop-blur-md">
+                Direct WebRTC streaming · 1080p 60 FPS target
+              </figcaption>
+            </figure>
 
             {/* Side-by-side 16/9 PS5 Console card */}
-            <ScrollReveal delayMs={60}>
-              <figure className="group relative aspect-[16/9] overflow-hidden rounded-[20px] border border-[#333333] bg-[#1c1c1c]">
-                <img
-                  src="/images/ps5-console.jpg"
-                  alt="Dedicated PlayStation 5 console and wireless controller"
-                  className="shot-img h-full w-full object-cover"
-                />
-                <figcaption className="absolute bottom-4 left-4 rounded-full border border-white/15 bg-[#171717]/80 px-4 py-1.5 text-[12px] font-medium text-white backdrop-blur-md">
-                  Dedicated PS5 Console
-                </figcaption>
-              </figure>
-            </ScrollReveal>
+            <figure className="group relative aspect-[16/9] overflow-hidden rounded-[20px] border border-[#333333] bg-[#1c1c1c]">
+              <img
+                src="/images/ps5-console.jpg"
+                alt="Dedicated PlayStation 5 console and wireless controller"
+                className="shot-img h-full w-full object-cover"
+              />
+              <figcaption className="absolute bottom-4 left-4 rounded-full border border-white/15 bg-[#171717]/80 px-4 py-1.5 text-[12px] font-medium text-white backdrop-blur-md">
+                Dedicated PS5 Console
+              </figcaption>
+            </figure>
 
             {/* Side-by-side 16/9 Mobile play card */}
-            <ScrollReveal delayMs={120}>
-              <figure className="group relative aspect-[16/9] overflow-hidden rounded-[20px] border border-[#333333] bg-[#1c1c1c]">
-                <img
-                  src="/images/mobile-play.jpg"
-                  alt="Playing cloud games live on a smartphone"
-                  className="shot-img h-full w-full object-cover"
-                />
-                <figcaption className="absolute bottom-4 left-4 rounded-full border border-white/15 bg-[#171717]/80 px-4 py-1.5 text-[12px] font-medium text-white backdrop-blur-md">
-                  Instant browser play on mobile
-                </figcaption>
-              </figure>
-            </ScrollReveal>
+            <figure className="group relative aspect-[16/9] overflow-hidden rounded-[20px] border border-[#333333] bg-[#1c1c1c]">
+              <img
+                src="/images/mobile-play.jpg"
+                alt="Playing cloud games live on a smartphone"
+                className="shot-img h-full w-full object-cover"
+              />
+              <figcaption className="absolute bottom-4 left-4 rounded-full border border-white/15 bg-[#171717]/80 px-4 py-1.5 text-[12px] font-medium text-white backdrop-blur-md">
+                Instant browser play on mobile
+              </figcaption>
+            </figure>
           </div>
         </div>
       </section>
 
       {/* ================================================================ */}
-      {/* 5. WALKTHROUGH (#how — 4 Steps Paired with Dark Window Mockups)  */}
+      {/* 5. WALKTHROUGH (#how — Pinned on Desktop >=1024px, Stack Mobile) */}
       {/* ================================================================ */}
       <section
         id="how"
-        className="scroll-mt-24 border-t border-[#333333] bg-[#171717] py-20 sm:py-28"
+        data-walk
+        className="walk scroll-mt-24 border-t border-[#333333] bg-[#171717]"
       >
-        <div className="wrap">
-          <ScrollReveal>
-            <div className="mb-16 max-w-[38rem]">
-              <h2 className="font-display text-[clamp(2rem,4.6vw,3.5rem)] font-medium leading-[1.05] tracking-[-0.03em] text-white">
-                From payment to playing, in four steps.
-              </h2>
-              <p className="mt-4 text-[clamp(1.0625rem,1.5vw,1.25rem)] leading-[1.5] text-[#d1d1d1]">
-                No console to buy, no APK to install. Everything runs directly
-                through your browser and local Nepalese wallets.
-              </p>
-            </div>
-          </ScrollReveal>
+        <div className="wrap py-20 sm:py-28">
+          <div className="mb-12 max-w-[38rem]">
+            <h2
+              data-reveal
+              className="font-display text-[clamp(2rem,4.6vw,3.5rem)] font-medium leading-[1.05] tracking-[-0.03em] text-white"
+            >
+              <MaskedLines lines={["From payment to playing,", "in four steps."]} />
+            </h2>
+            <p className="mt-4 text-[clamp(1.0625rem,1.5vw,1.25rem)] leading-[1.5] text-[#d1d1d1]">
+              No console to buy, no APK to install. Everything runs directly
+              through your browser and local Nepalese wallets.
+            </p>
+          </div>
 
-          <div className="space-y-16 sm:space-y-24">
-            {/* Step 1 */}
-            <ScrollReveal>
-              <div className="grid items-center gap-8 md:grid-cols-2 md:gap-16">
-                <div>
-                  <span className="tabular font-display text-[14px] font-medium text-[#8ee8f5]">
-                    01
-                  </span>
-                  <h3 className="mt-2 font-display text-[28px] font-medium leading-[1.15] tracking-[-0.02em] text-white">
-                    Pick your gaming time
-                  </h3>
-                  <p className="mt-3 max-w-[32em] text-[16px] leading-[1.6] text-[#d1d1d1]">
-                    Choose 30 minutes, 1 hour, or 2 hours priced clearly in NPR.
-                    Check the live console strip first so you know when the PS5
-                    is open.
-                  </p>
+          {/* Desktop Pinned Walkthrough (exact Marksverse choreography) */}
+          <div className="walk-pinned">
+            <div className="relative">
+              <div className="walk-rail" aria-hidden="true">
+                <div className="walk-rail-fill" data-walk-fill />
+              </div>
+              <ol className="space-y-1">
+                {WALK_STEPS.map((step, i) => (
+                  <li
+                    key={step.title}
+                    data-walk-step
+                    data-state={i === 0 ? "active" : "ahead"}
+                    className="walk-step"
+                  >
+                    <span className="walk-dot tabular" aria-hidden="true">
+                      {i + 1}
+                    </span>
+                    <div>
+                      <h3 className="m-0 font-display text-[22px] font-medium leading-[1.25]">
+                        {step.title}
+                      </h3>
+                      <p className="walk-body">{step.body}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </div>
+
+            <div className="walk-window">
+              <div className="flex h-10 items-center justify-between border-b border-[#333333] px-4">
+                <div className="flex items-center gap-2">
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#333333]" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#333333]" />
+                  <span className="h-2.5 w-2.5 rounded-full bg-[#333333]" />
                 </div>
-                <div className="walk-window overflow-hidden">
-                  <div className="flex h-10 items-center gap-2 border-b border-[#333333] px-4">
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#333333]" />
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#333333]" />
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#333333]" />
-                    <span className="ml-2 text-[12px] text-[#a3a3a3]">CloudRig Nepal</span>
-                  </div>
-                  <div className="grid grid-cols-3 gap-2.5 p-5">
+                <span className="tabular font-mono text-[11px] text-[#a3a3a3]">
+                  Step <span data-walk-count>1</span> / 4
+                </span>
+              </div>
+
+              <div className="walk-window-body">
+                {/* Screen 1 */}
+                <div
+                  data-walk-screen
+                  data-state="active"
+                  className="walk-screen flex flex-col justify-center"
+                >
+                  <p className="mb-4 text-[12px] uppercase tracking-widest text-[#8ee8f5]">
+                    Choose Time Pack
+                  </p>
+                  <div className="grid grid-cols-3 gap-3">
                     {[
                       { name: "30 Mins", price: "NPR 50", active: false },
                       { name: "1 Hour", price: "NPR 90", active: true },
@@ -651,149 +730,128 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
                     ].map((p) => (
                       <div
                         key={p.name}
-                        className={`rounded-[12px] border p-3.5 text-center ${
+                        className={`rounded-[14px] border p-4 text-center ${
                           p.active
                             ? "border-[#00b8d4] bg-[#00b8d4]/15"
                             : "border-[#333333] bg-[#262626]/60"
                         }`}
                       >
                         <p className="text-[12px] text-[#d1d1d1]">{p.name}</p>
-                        <p className="tabular mt-1 font-display text-[16px] font-semibold text-white">
+                        <p className="tabular mt-1.5 font-display text-[18px] font-semibold text-white">
                           {p.price}
                         </p>
                       </div>
                     ))}
                   </div>
                 </div>
-              </div>
-            </ScrollReveal>
 
-            {/* Step 2 */}
-            <ScrollReveal>
-              <div className="grid items-center gap-8 md:grid-cols-2 md:gap-16">
-                <div className="md:order-2">
-                  <span className="tabular font-display text-[14px] font-medium text-[#8ee8f5]">
-                    02
-                  </span>
-                  <h3 className="mt-2 font-display text-[28px] font-medium leading-[1.15] tracking-[-0.02em] text-white">
-                    Pay with eSewa or Fonepay
-                  </h3>
-                  <p className="mt-3 max-w-[32em] text-[16px] leading-[1.6] text-[#d1d1d1]">
-                    Scan the large QR code using eSewa, Fonepay, Khalti, or any
-                    mobile banking app and paste your Transaction ID.
+                {/* Screen 2 */}
+                <div
+                  data-walk-screen
+                  data-state="ahead"
+                  className="walk-screen flex flex-col justify-center space-y-3 text-[14px]"
+                >
+                  <p className="text-[12px] uppercase tracking-widest text-[#8ee8f5]">
+                    Checkout Summary
+                  </p>
+                  <div className="flex justify-between border-b border-[#333333] pb-2.5">
+                    <span className="text-[#a3a3a3]">Package</span>
+                    <span className="font-medium text-white">1 Hour</span>
+                  </div>
+                  <div className="flex justify-between border-b border-[#333333] pb-2.5">
+                    <span className="text-[#a3a3a3]">Payment</span>
+                    <span className="font-medium text-white">
+                      Khalti / eSewa / Fonepay
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[#a3a3a3]">Total</span>
+                    <span className="tabular font-semibold text-[#8ee8f5]">
+                      NPR 90
+                    </span>
+                  </div>
+                  <div className="mt-2 flex h-11 items-center justify-center rounded-[10px] bg-[#00b8d4] text-[13px] font-semibold text-[#061418]">
+                    Submit Transaction Reference
+                  </div>
+                </div>
+
+                {/* Screen 3 */}
+                <div
+                  data-walk-screen
+                  data-state="ahead"
+                  className="walk-screen flex flex-col justify-center space-y-3 text-[14px]"
+                >
+                  <p className="text-[12px] uppercase tracking-widest text-[#8ee8f5]">
+                    Waiting Room
+                  </p>
+                  <div className="flex items-center justify-between border-b border-[#333333] pb-2.5">
+                    <span className="text-[#a3a3a3]">Payment check</span>
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#10b981]/15 px-2.5 py-0.5 text-[11px] font-medium text-[#10b981]">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#10b981]" />
+                      Confirmed
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between border-b border-[#333333] pb-2.5">
+                    <span className="text-[#a3a3a3]">Console status</span>
+                    <span className="font-medium text-white">Ready to launch</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[#a3a3a3]">Access link</span>
+                    <span className="font-mono text-[12px] text-[#8ee8f5]">
+                      Private browser stream
+                    </span>
+                  </div>
+                </div>
+
+                {/* Screen 4 — Scrubbed Countdown Clock */}
+                <div
+                  data-walk-screen
+                  data-state="ahead"
+                  className="walk-screen flex flex-col items-center justify-center text-center"
+                >
+                  <p className="text-[12px] uppercase tracking-widest text-[#8ee8f5]">
+                    Session Active
+                  </p>
+                  <p
+                    data-walk-clock
+                    data-minutes="60"
+                    className="walk-clock tabular mt-3 font-mono text-white"
+                  >
+                    60:00
+                  </p>
+                  <div className="mt-5 h-1.5 w-full max-w-[260px] overflow-hidden rounded-full bg-[#2e2e2e]">
+                    <div
+                      data-walk-clock-fill
+                      className="h-full origin-left bg-[#00b8d4]"
+                      style={{ transform: "scaleX(0)" }}
+                    />
+                  </div>
+                  <p className="mt-3 text-[13px] text-[#a3a3a3]">
+                    Server-synced countdown · Fullscreen browser stream
                   </p>
                 </div>
-                <div className="walk-window overflow-hidden md:order-1">
-                  <div className="flex h-10 items-center gap-2 border-b border-[#333333] px-4">
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#333333]" />
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#333333]" />
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#333333]" />
-                    <span className="ml-2 text-[12px] text-[#a3a3a3]">Checkout</span>
-                  </div>
-                  <div className="space-y-3 p-5 text-[13px]">
-                    <div className="flex justify-between border-b border-[#333333] pb-2.5">
-                      <span className="text-[#a3a3a3]">Package</span>
-                      <span className="font-medium text-white">1 Hour</span>
-                    </div>
-                    <div className="flex justify-between border-b border-[#333333] pb-2.5">
-                      <span className="text-[#a3a3a3]">Payment</span>
-                      <span className="font-medium text-white">eSewa / Fonepay QR</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-[#a3a3a3]">Total</span>
-                      <span className="tabular font-semibold text-[#8ee8f5]">NPR 90</span>
-                    </div>
-                    <div className="mt-2 flex h-10 items-center justify-center rounded-[10px] bg-[#00b8d4] text-[13px] font-semibold text-[#061418]">
-                      Submit Transaction Reference
-                    </div>
-                  </div>
-                </div>
               </div>
-            </ScrollReveal>
+            </div>
+          </div>
 
-            {/* Step 3 */}
-            <ScrollReveal>
-              <div className="grid items-center gap-8 md:grid-cols-2 md:gap-16">
-                <div>
-                  <span className="tabular font-display text-[14px] font-medium text-[#8ee8f5]">
-                    03
-                  </span>
-                  <h3 className="mt-2 font-display text-[28px] font-medium leading-[1.15] tracking-[-0.02em] text-white">
-                    Quick verification &amp; handoff
-                  </h3>
-                  <p className="mt-3 max-w-[32em] text-[16px] leading-[1.6] text-[#d1d1d1]">
-                    Keep your waiting screen open. Once your payment reference
-                    is confirmed, your private browser stream unlocks
-                    automatically in 1 to 2 minutes.
-                  </p>
-                </div>
-                <div className="walk-window overflow-hidden">
-                  <div className="flex h-10 items-center gap-2 border-b border-[#333333] px-4">
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#333333]" />
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#333333]" />
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#333333]" />
-                    <span className="ml-2 text-[12px] text-[#a3a3a3]">Waiting Room</span>
-                  </div>
-                  <div className="space-y-3 p-5 text-[13px]">
-                    <div className="flex items-center justify-between border-b border-[#333333] pb-2.5">
-                      <span className="text-[#a3a3a3]">Payment check</span>
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#10b981]/15 px-2.5 py-0.5 text-[11px] font-medium text-[#10b981]">
-                        <span className="h-1.5 w-1.5 rounded-full bg-[#10b981]" />
-                        Confirmed
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between border-b border-[#333333] pb-2.5">
-                      <span className="text-[#a3a3a3]">Console status</span>
-                      <span className="font-medium text-white">Ready to launch</span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-[#a3a3a3]">Access link</span>
-                      <span className="font-mono text-[12px] text-[#8ee8f5]">Private session</span>
-                    </div>
-                  </div>
-                </div>
+          {/* Mobile / Tablet Stacked Walkthrough (< 1024px) */}
+          <div data-rows className="walk-stack space-y-10">
+            {WALK_STEPS.map((step, i) => (
+              <div
+                key={step.title}
+                className="rounded-[20px] border border-[#333333] bg-[#1c1c1c] p-6"
+              >
+                <span className="tabular font-display text-[13px] font-medium text-[#8ee8f5]">
+                  0{i + 1}
+                </span>
+                <h3 className="mt-1.5 font-display text-[24px] font-medium leading-[1.2] text-white">
+                  {step.title}
+                </h3>
+                <p className="mt-2 text-[15px] leading-[1.6] text-[#d1d1d1]">
+                  {step.body}
+                </p>
               </div>
-            </ScrollReveal>
-
-            {/* Step 4 */}
-            <ScrollReveal>
-              <div className="grid items-center gap-8 md:grid-cols-2 md:gap-16">
-                <div className="md:order-2">
-                  <span className="tabular font-display text-[14px] font-medium text-[#8ee8f5]">
-                    04
-                  </span>
-                  <h3 className="mt-2 font-display text-[28px] font-medium leading-[1.15] tracking-[-0.02em] text-white">
-                    Play fullscreen until time runs out
-                  </h3>
-                  <p className="mt-3 max-w-[32em] text-[16px] leading-[1.6] text-[#d1d1d1]">
-                    Rotate sideways, tap Fullscreen, and play straight inside
-                    your browser. Your server-synced countdown keeps track of
-                    every minute — return anytime to book again.
-                  </p>
-                </div>
-                <div className="walk-window overflow-hidden md:order-1">
-                  <div className="flex h-10 items-center gap-2 border-b border-[#333333] px-4">
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#333333]" />
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#333333]" />
-                    <span className="h-2.5 w-2.5 rounded-full bg-[#333333]" />
-                    <span className="ml-2 text-[12px] text-[#a3a3a3]">Session Active</span>
-                  </div>
-                  <div className="p-6 text-center">
-                    <p className="text-[12px] uppercase tracking-widest text-[#8ee8f5]">
-                      Live Status
-                    </p>
-                    <p className="tabular mt-2 font-mono text-4xl font-semibold text-white">
-                      {pcStatus === "in_use" && remainingSeconds > 0
-                        ? formatCountdownMMSS(remainingSeconds)
-                        : "59:59"}
-                    </p>
-                    <p className="mt-2 text-[13px] text-[#a3a3a3]">
-                      Server-synced countdown · Fullscreen browser stream
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </ScrollReveal>
+            ))}
           </div>
         </div>
       </section>
@@ -803,54 +861,51 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
       {/* ================================================================ */}
       <section className="border-t border-[#333333] bg-[#171717] py-20 sm:py-28">
         <div className="wrap">
-          <ScrollReveal>
-            <h2 className="mb-10 font-display text-[clamp(2rem,4.6vw,3.5rem)] font-medium leading-[1.05] tracking-[-0.03em] text-white">
-              Two ways to play.
-            </h2>
-          </ScrollReveal>
+          <h2
+            data-reveal
+            className="mb-10 font-display text-[clamp(2rem,4.6vw,3.5rem)] font-medium leading-[1.05] tracking-[-0.03em] text-white"
+          >
+            <MaskedLines lines={["Two ways to play."]} />
+          </h2>
 
-          <div className="grid gap-5 md:grid-cols-2">
-            <ScrollReveal>
-              <a
-                href="#checkout"
-                className="group flex min-h-[220px] flex-col justify-between rounded-[20px] border border-[#333333] bg-[#1c1c1c] p-[clamp(24px,3vw,36px)] transition hover:border-[#8ee8f5]"
-              >
-                <div>
-                  <Smartphone className="h-7 w-7 text-[#8ee8f5]" />
-                  <h3 className="mt-5 font-display text-[24px] font-medium text-white">
-                    Android &amp; iPhone
-                  </h3>
-                  <p className="mt-2 max-w-[34ch] text-[15px] leading-[1.5] text-[#d1d1d1]">
-                    Open Chrome or Safari, rotate sideways, tap Fullscreen, and
-                    play anywhere with Wi-Fi or 4G/5G.
-                  </p>
-                </div>
-                <span className="mt-6 inline-flex items-center gap-1.5 text-[14px] font-medium text-[#8ee8f5]">
-                  Start on mobile <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
-                </span>
-              </a>
-            </ScrollReveal>
+          <div data-rows className="grid gap-5 md:grid-cols-2">
+            <a
+              href="#checkout"
+              className="device-card group flex min-h-[220px] flex-col justify-between p-[clamp(24px,3vw,36px)]"
+            >
+              <div>
+                <Smartphone className="h-7 w-7 text-[#8ee8f5]" />
+                <h3 className="mt-5 font-display text-[24px] font-medium text-white">
+                  Android &amp; iPhone
+                </h3>
+                <p className="mt-2 max-w-[34ch] text-[15px] leading-[1.5] text-[#d1d1d1]">
+                  Open Chrome or Safari, rotate sideways, tap Fullscreen, and
+                  play anywhere with Wi-Fi or 4G/5G.
+                </p>
+              </div>
+              <span className="mt-6 inline-flex items-center gap-1.5 text-[14px] font-medium text-[#8ee8f5]">
+                Start on mobile <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
+              </span>
+            </a>
 
-            <ScrollReveal delayMs={70}>
-              <Link
-                href="/book"
-                className="group flex min-h-[220px] flex-col justify-between rounded-[20px] border border-[#333333] bg-[#1c1c1c] p-[clamp(24px,3vw,36px)] transition hover:border-[#8ee8f5]"
-              >
-                <div>
-                  <Monitor className="h-7 w-7 text-[#8ee8f5]" />
-                  <h3 className="mt-5 font-display text-[24px] font-medium text-white">
-                    Windows &amp; Mac Laptop
-                  </h3>
-                  <p className="mt-2 max-w-[34ch] text-[15px] leading-[1.5] text-[#d1d1d1]">
-                    Reserve an advance slot and stream full-resolution gameplay
-                    right inside any desktop browser tab.
-                  </p>
-                </div>
-                <span className="mt-6 inline-flex items-center gap-1.5 text-[14px] font-medium text-[#8ee8f5]">
-                  Pre-book a slot <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
-                </span>
-              </Link>
-            </ScrollReveal>
+            <Link
+              href="/book"
+              className="device-card group flex min-h-[220px] flex-col justify-between p-[clamp(24px,3vw,36px)]"
+            >
+              <div>
+                <Monitor className="h-7 w-7 text-[#8ee8f5]" />
+                <h3 className="mt-5 font-display text-[24px] font-medium text-white">
+                  Windows &amp; Mac Laptop
+                </h3>
+                <p className="mt-2 max-w-[34ch] text-[15px] leading-[1.5] text-[#d1d1d1]">
+                  Reserve an advance slot and stream full-resolution gameplay
+                  right inside any desktop browser tab.
+                </p>
+              </div>
+              <span className="mt-6 inline-flex items-center gap-1.5 text-[14px] font-medium text-[#8ee8f5]">
+                Pre-book a slot <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
+              </span>
+            </Link>
           </div>
         </div>
       </section>
@@ -865,8 +920,11 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
         <div className="wrap space-y-16">
           <div className="grid gap-12 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-20">
             <div>
-              <h2 className="font-display text-[clamp(2rem,4.6vw,3.5rem)] font-medium leading-[1.05] tracking-[-0.03em] text-white">
-                Four things on your side.
+              <h2
+                data-reveal
+                className="font-display text-[clamp(2rem,4.6vw,3.5rem)] font-medium leading-[1.05] tracking-[-0.03em] text-white"
+              >
+                <MaskedLines lines={["Four things on", "your side."]} />
               </h2>
               <p className="mt-4 max-w-[28em] text-[17px] leading-[1.5] text-[#d1d1d1]">
                 We handle the console and streaming server. All you need is a
@@ -874,7 +932,10 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
               </p>
             </div>
 
-            <dl className="divide-y divide-[#333333] border-y border-[#333333]">
+            <dl
+              data-rows
+              className="divide-y divide-[#333333] border-y border-[#333333]"
+            >
               {[
                 {
                   term: "Internet speed",
@@ -886,7 +947,7 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
                 },
                 {
                   term: "Local wallet",
-                  desc: "eSewa, Fonepay, Khalti, or mobile banking app for instant QR payment.",
+                  desc: "Khalti, eSewa, Fonepay, or mobile banking app for instant QR payment.",
                 },
                 {
                   term: "Landscape mode",
@@ -928,8 +989,11 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
             <p className="text-[13px] font-medium uppercase tracking-[0.16em] text-[#8ee8f5]">
               Popular package
             </p>
-            <p className="tabular mt-2 font-display text-[clamp(3.25rem,8.2vw,6rem)] font-medium leading-none tracking-[-0.04em] text-white">
-              NPR 90
+            <p
+              data-price
+              className="tabular mt-2 font-display text-[clamp(3.25rem,8.2vw,6rem)] font-medium leading-none tracking-[-0.04em] text-white"
+            >
+              <MaskedChars text="NPR 90" />
             </p>
             <p className="mt-2 font-display text-[clamp(1.75rem,3vw,2.5rem)] font-medium tracking-[-0.02em] text-[#a3a3a3]">
               for 1 full hour.
@@ -940,7 +1004,10 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
             </p>
           </div>
 
-          <div className="divide-y divide-[#333333] border-y border-[#333333]">
+          <div
+            data-rows
+            className="divide-y divide-[#333333] border-y border-[#333333]"
+          >
             {packages.map((pkg, idx) => {
               const isSelected = pkg.id === selectedPackage?.id;
               const isPopular = pkg.duration_minutes === 60 || idx === 1;
@@ -996,19 +1063,21 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
         className="scroll-mt-24 border-t border-[#333333] bg-[#1c1c1c] py-20 sm:py-28"
       >
         <div className="wrap">
-          <ScrollReveal>
-            <div className="mb-12 grid gap-4 lg:grid-cols-2 lg:items-end">
-              <h2 className="font-display text-[clamp(2rem,4.6vw,3.5rem)] font-medium leading-[1.05] tracking-[-0.03em] text-white">
-                Book your session now.
-              </h2>
-              <p className="max-w-[34em] text-[16px] text-[#d1d1d1]">
-                Scan the eSewa / Fonepay QR, submit your reference code, and
-                stay on the next page to launch automatically once verified.
-              </p>
-            </div>
-          </ScrollReveal>
+          <div className="mb-12 grid gap-4 lg:grid-cols-2 lg:items-end">
+            <h2
+              data-reveal
+              className="font-display text-[clamp(2rem,4.6vw,3.5rem)] font-medium leading-[1.05] tracking-[-0.03em] text-white"
+            >
+              <MaskedLines lines={["Book your session now."]} />
+            </h2>
+            <p className="max-w-[34em] text-[16px] text-[#d1d1d1]">
+              Scan the Khalti, eSewa, or Fonepay QR, submit your reference code,
+              and stay on the next page to launch automatically once verified.
+            </p>
+          </div>
 
           <form
+            data-rows
             onSubmit={handleSubmit}
             className="grid gap-6 lg:grid-cols-12 lg:items-start"
           >
@@ -1278,28 +1347,36 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
       <FaqSection />
 
       {/* ================================================================ */}
-      {/* 11. FULL-BLEED SOLID BRAND CTA BAND (Marksverse #download slot)  */}
+      {/* 11. FULL-BLEED SOLID BRAND CTA BAND (#download clip-path scrub)  */}
       {/* ================================================================ */}
-      <section className="bg-[#00b8d4] py-20 text-[#061418] sm:py-24">
+      <section
+        id="download"
+        className="bg-[#00b8d4] py-20 text-[#061418] sm:py-24"
+      >
         <div className="wrap flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-[30rem]">
-            <h2 className="font-display text-[clamp(2rem,4.6vw,3.5rem)] font-medium leading-[1.05] tracking-[-0.03em] text-[#061418]">
-              Pick a pack. Scan QR. Play.
+            <h2
+              data-reveal
+              className="font-display text-[clamp(2rem,4.6vw,3.5rem)] font-medium leading-[1.05] tracking-[-0.03em] text-[#061418]"
+            >
+              <MaskedLines lines={["Pick a pack. Scan QR.", "Play."]} />
             </h2>
             <p className="mt-3 text-[16px] leading-[1.5] text-[#082c34]">
-              Pay locally with eSewa or Fonepay in NPR and launch straight into
-              your session on any mobile or desktop browser.
+              Pay locally with Khalti, eSewa, or Fonepay in NPR and launch
+              straight into your session on any mobile or desktop browser.
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
             <a
               href="#checkout"
+              data-magnetic
               className="inline-flex h-12 items-center justify-center rounded-[10px] bg-[#171717] px-6 text-[14px] font-medium text-white transition hover:bg-[#262626]"
             >
               Start playing now
             </a>
             <Link
               href="/book"
+              data-magnetic
               className="inline-flex h-12 items-center justify-center rounded-[10px] border border-[#061418]/40 px-6 text-[14px] font-medium text-[#061418] transition hover:border-[#061418]"
             >
               Pre-book a slot
@@ -1359,9 +1436,14 @@ export function CustomerBookingApp({ initialData }: CustomerBookingAppProps) {
             </div>
           </div>
 
-          {/* Giant Marksverse-style footer wordmark */}
-          <div className="footer-wordmark-wrap overflow-hidden pb-3 pt-6 text-center">
-            <p className="footer-wordmark-text font-display">CloudRig</p>
+          {/* Giant Marksverse-style footer wordmark with char reveal */}
+          <div className="footer-wordmark-wrap pt-6 text-center">
+            <p
+              data-wordmark
+              className="footer-wordmark-text font-display"
+            >
+              <MaskedChars text="CloudRig" />
+            </p>
           </div>
         </div>
       </footer>

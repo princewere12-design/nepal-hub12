@@ -1,11 +1,12 @@
 "use client";
 
 import { Plus } from "lucide-react";
+import { MaskedLines } from "./SplitTextHelpers";
 
 const FAQS = [
   {
     q: "How does CloudRig Nepal work?",
-    a: "Choose a gaming time pack, pay via eSewa or Fonepay QR, and submit your transaction reference. Once verified, our live PS5 console streams straight into your browser window with audio and controls.",
+    a: "Choose a gaming time pack, pay via Khalti, eSewa, or Fonepay QR, and submit your transaction reference. Once verified, our live PS5 console streams straight into your browser window with audio and controls.",
   },
   {
     q: "Do I need to own a PS5 or gaming PC?",
@@ -20,7 +21,7 @@ const FAQS = [
     a: "No app installation is required. Everything runs directly in your browser — no Moonlight, Tailscale, or game downloads on your device.",
   },
   {
-    q: "How do I pay using eSewa or Fonepay?",
+    q: "How do I pay using Khalti, eSewa, or Fonepay?",
     a: "Pick your package, scan the QR code in the checkout section (tap it to enlarge or screenshot it to scan in your wallet app), complete payment, and paste the Transaction ID / Reference Code.",
   },
   {
@@ -46,8 +47,11 @@ export function FaqSection() {
       <div className="wrap grid gap-12 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:gap-20">
         <div>
           <div className="lg:sticky lg:top-28">
-            <h2 className="font-display text-[clamp(2rem,4.6vw,3.5rem)] font-medium leading-[1.05] tracking-[-0.03em] text-white">
-              Straight answers.
+            <h2
+              data-reveal
+              className="font-display text-[clamp(2rem,4.6vw,3.5rem)] font-medium leading-[1.05] tracking-[-0.03em] text-white"
+            >
+              <MaskedLines lines={["Straight answers."]} />
             </h2>
             <p className="mt-4 max-w-[26em] text-[17px] leading-[1.5] text-[#d1d1d1]">
               Everything you need to know about payments, latency, devices, and
@@ -56,7 +60,7 @@ export function FaqSection() {
           </div>
         </div>
 
-        <div>
+        <div data-rows>
           {FAQS.map((item, idx) => (
             <details
               key={item.q}
@@ -65,7 +69,7 @@ export function FaqSection() {
             >
               <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-5 text-[18px] font-medium leading-[26px] text-white transition hover:text-[#8ee8f5] sm:text-[20px] sm:leading-[28px]">
                 <span>{item.q}</span>
-                <Plus className="faq-plus h-5 w-5 shrink-0 text-[#8ee8f5]" />
+                <Plus className="plus h-5 w-5 shrink-0 text-[#8ee8f5]" />
               </summary>
               <p className="max-w-[58ch] pb-6 text-[15px] leading-[1.6] text-[#d1d1d1]">
                 {item.a}

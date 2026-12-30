@@ -20,14 +20,43 @@
   --text-strong: #ffffff;
   --text-sub: #d1d1d1;
   --text-soft: #a3a3a3;
+  /* Exact Marksverse easing curve (expo.out) */
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --default-transition-duration: 0.15s;
+  --default-transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Exact Lenis rules from Marksverse css2 */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis:not(.lenis-autoToggle).lenis-stopped {
+  overflow: clip;
+}
+.lenis [data-lenis-prevent],
+.lenis [data-lenis-prevent-wheel],
+.lenis [data-lenis-prevent-touch],
+.lenis [data-lenis-prevent-vertical],
+.lenis [data-lenis-prevent-horizontal] {
+  overscroll-behavior: contain;
+}
+.lenis.lenis-smooth iframe {
+  pointer-events: none;
+}
+.lenis.lenis-autoToggle {
+  transition-behavior: allow-discrete;
+  transition-property: overflow;
+  transition-duration: 1ms;
 }
 
 html {
   scroll-behavior: smooth;
-  scroll-padding-top: 84px;
+  scrollbar-color: #5c5c5c #171717;
+  scrollbar-gutter: stable;
+  scroll-padding-top: 88px;
   background-color: var(--bg-page);
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 body {
@@ -37,7 +66,7 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 /* Exact Marksverse global container */
@@ -64,7 +93,8 @@ body {
   background-color: var(--brand-primary);
   color: #061418;
   font-weight: 600;
-  transition: background-color 180ms ease, transform 150ms var(--ease-out-expo);
+  transition: background-color 0.2s var(--default-transition-timing-function),
+    transform 0.15s var(--ease-out-expo);
 }
 .brand-btn-primary:hover {
   background-color: var(--brand-tint);
@@ -73,7 +103,64 @@ body {
   transform: scale(0.985);
 }
 
-/* Marquee band (Pick · Pay · Play) */
+/* Exact Marksverse scroll progress bar */
+.scroll-progress {
+  z-index: 60;
+  background: var(--brand-tint);
+  transform-origin: 0;
+  height: 2px;
+  position: fixed;
+  inset: 0 0 auto;
+  transform: scaleX(0);
+  pointer-events: none;
+}
+
+/* Exact Marksverse full-screen count-up loader (adapted to CloudRig cyan) */
+.loader {
+  z-index: 100;
+  background: var(--brand-primary);
+  color: #061418;
+  letter-spacing: -0.05em;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: clamp(20px, 4vw, 56px);
+  font-size: clamp(5rem, 22vw, 18rem);
+  font-weight: 500;
+  line-height: 0.8;
+  display: none;
+  position: fixed;
+  inset: 0;
+}
+.loader-unit {
+  letter-spacing: -0.01em;
+  font-size: clamp(1rem, 1.6vw, 1.25rem);
+  line-height: 1.2;
+}
+
+/* Line & char mask wrappers (zero-license equivalent to SplitText masks) */
+.split-mask {
+  display: block;
+  overflow: hidden;
+  padding-bottom: 0.08em;
+  margin-bottom: -0.08em;
+}
+.split-line {
+  display: block;
+  will-change: transform;
+}
+.split-char-mask {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+  padding-bottom: 0.08em;
+  margin-bottom: -0.08em;
+}
+.split-char {
+  display: inline-block;
+  will-change: transform;
+}
+
+/* Marquee band (Pick · Pay · Play) — CSS fallback when JS motion off */
 @keyframes marquee-scroll {
   0% {
     transform: translate3d(0, 0, 0);
@@ -83,19 +170,184 @@ body {
   }
 }
 
-.marquee-track {
-  display: flex;
-  width: max-content;
+.band {
+  padding-block: clamp(20px, 3vw, 36px);
+  overflow: hidden;
+}
+
+.band-track {
+  white-space: nowrap;
+  letter-spacing: -0.04em;
   will-change: transform;
+  width: max-content;
+  font-size: clamp(2.5rem, 7vw, 6rem);
+  font-weight: 500;
+  line-height: 1;
+  display: flex;
   animation: marquee-scroll 26s linear infinite;
 }
 
-/* Walkthrough macOS-style window shadow */
+/* When GSAP motion controller is active, GSAP owns band-track transform */
+[data-motion="on"] .band-track {
+  animation: none;
+}
+
+.band-track span {
+  align-items: center;
+  gap: 0.35em;
+  padding-right: 0.35em;
+  display: inline-flex;
+}
+
+.band-track i {
+  background: var(--brand-primary);
+  border-radius: 50%;
+  width: 0.22em;
+  height: 0.22em;
+  display: inline-block;
+}
+
+/* Hero availability bar cell */
+.rail-cell {
+  will-change: transform;
+}
+
+/* Exact Marksverse walkthrough & pinned step system */
 .walk-window {
-  background-color: #1c1c1c;
-  border: 1px solid #333333;
+  border: 1px solid var(--stroke-soft);
+  background: #1c1c1c;
   border-radius: 20px;
+  overflow: hidden;
   box-shadow: 0 40px 80px -32px rgba(0, 0, 0, 0.8);
+}
+.walk-window-body {
+  min-height: 290px;
+  padding: clamp(18px, 3vw, 32px);
+  position: relative;
+}
+.walk-clock {
+  letter-spacing: -0.045em;
+  font-size: clamp(3.25rem, 7vw, 5.75rem);
+  font-weight: 500;
+  line-height: 0.92;
+}
+.walk-pinned,
+[data-walk="pinned"] .walk-stack {
+  display: none;
+}
+[data-walk="pinned"] .walk {
+  align-items: center;
+  min-height: 100vh;
+  display: flex;
+}
+[data-walk="pinned"] .walk > .wrap {
+  padding-block: 96px 48px;
+}
+[data-walk="pinned"] .walk-pinned {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr);
+  align-items: center;
+  gap: clamp(40px, 6vw, 96px);
+  display: grid;
+}
+.walk-rail {
+  background: #2e2e2e;
+  width: 2px;
+  position: absolute;
+  top: 16px;
+  bottom: 16px;
+  left: 15px;
+}
+.walk-rail-fill {
+  background: var(--brand-primary);
+  transform-origin: top;
+  width: 100%;
+  height: 100%;
+  transform: scaleY(0);
+}
+.walk-step {
+  color: var(--text-soft);
+  transition: color 0.5s var(--ease-out-expo);
+  grid-template-columns: 32px 1fr;
+  gap: 0 20px;
+  padding-block: 14px;
+  display: grid;
+  position: relative;
+}
+.walk-dot {
+  border: 2px solid #383838;
+  background: #171717;
+  width: 32px;
+  height: 32px;
+  transition: background-color 0.5s var(--ease-out-expo),
+    border-color 0.5s var(--ease-out-expo),
+    color 0.5s var(--ease-out-expo);
+  border-radius: 50%;
+  justify-content: center;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 500;
+  display: flex;
+}
+.walk-body {
+  max-width: 30em;
+  max-height: 0;
+  color: var(--text-sub);
+  opacity: 0;
+  transition: max-height 0.6s var(--ease-out-expo),
+    opacity 0.4s var(--ease-out-expo),
+    margin-top 0.6s var(--ease-out-expo);
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.5;
+  overflow: hidden;
+}
+.walk-step[data-state="active"] {
+  color: var(--text-strong);
+}
+.walk-step[data-state="active"] .walk-body {
+  opacity: 1;
+  max-height: 8em;
+  margin-top: 8px;
+}
+.walk-step[data-state="active"] .walk-dot {
+  border-color: var(--brand-primary);
+  background: var(--brand-primary);
+  color: #061418;
+}
+.walk-step[data-state="done"] .walk-dot {
+  border-color: var(--brand-primary);
+  color: var(--brand-tint);
+}
+[data-walk="pinned"] .walk-window-body {
+  height: min(400px, 50vh);
+  min-height: 0;
+}
+[data-walk="pinned"] .walk-screen {
+  opacity: 0;
+  transition: opacity 0.45s var(--ease-out-expo),
+    transform 0.7s var(--ease-out-expo);
+  pointer-events: none;
+  position: absolute;
+  inset: clamp(18px, 3vw, 32px);
+  transform: translateY(24px) scale(0.98);
+}
+[data-walk="pinned"] .walk-screen[data-state="done"] {
+  transform: translateY(-24px) scale(0.98);
+}
+[data-walk="pinned"] .walk-screen[data-state="active"] {
+  opacity: 1;
+  transform: none;
+}
+
+/* Exact Marksverse device-card border transition (0.2s) */
+.device-card {
+  border: 1px solid var(--stroke-soft);
+  background: #1c1c1c;
+  border-radius: 20px;
+  transition: border-color 0.2s;
+}
+.device-card:hover {
+  border-color: var(--brand-tint);
 }
 
 /* Editorial gallery shot zoom */
@@ -106,7 +358,7 @@ body {
   transform: scale(1.04);
 }
 
-/* Scroll-triggered reveal */
+/* Scroll-triggered reveal fallback (used by secondary routes via ScrollReveal.tsx) */
 .reveal-hidden {
   opacity: 0;
   transform: translateY(20px);
@@ -118,30 +370,51 @@ body {
   transform: translateY(0);
 }
 
-/* Native details FAQ rotation */
-.faq-item[open] .faq-plus {
+/* Exact Marksverse native details FAQ rotation (0.3s expo.out) */
+.faq-item summary {
+  cursor: pointer;
+  list-style: none;
+}
+.faq-item summary::-webkit-details-marker {
+  display: none;
+}
+.faq-item .plus {
+  transition: transform 0.3s var(--ease-out-expo);
+}
+.faq-item[open] .plus {
   transform: rotate(45deg);
 }
-.faq-plus {
-  transition: transform 280ms var(--ease-out-expo);
-}
 
-/* Subtle giant container-query footer wordmark */
+/* Giant container-query footer wordmark */
 .footer-wordmark-wrap {
   container-type: inline-size;
+  user-select: none;
+  padding-bottom: clamp(16px, 3vw, 40px);
+  overflow-x: clip;
 }
 .footer-wordmark-text {
+  white-space: nowrap;
   font-size: 16cqw;
   line-height: 1.12;
   letter-spacing: -0.06em;
   font-weight: 600;
   color: #262626;
-  user-select: none;
+  display: block;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .marquee-track {
+  html {
+    scroll-behavior: auto;
+  }
+  .band-track {
     animation: none;
+    transform: none;
+  }
+  .faq-item .plus {
+    transition: none;
+  }
+  .loader {
+    display: none !important;
   }
   .reveal-hidden {
     opacity: 1;
