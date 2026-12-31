@@ -50,11 +50,13 @@ interface WakeLockSentinelLike {
 
 type StreamState = "idle" | "checking" | "ready" | "error";
 type ControllerMode = "auto" | "touch" | "physical" | "kbm";
+type ControllerStyle = "moonlight" | "dualsense";
 type ButtonMapping = "standard" | "swap_xo" | "swap_triggers" | "swap_sticks";
 type QualityPreset = "low_latency" | "balanced" | "hd";
 
 interface ControllerSettings {
   mode: ControllerMode;
+  style: ControllerStyle;
   scale: number;
   opacity: number;
   sensitivity: number;
@@ -65,15 +67,16 @@ interface ControllerSettings {
 
 const DEFAULT_CTRL_SETTINGS: ControllerSettings = {
   mode: "auto",
+  style: "moonlight",
   scale: 1.0,
-  opacity: 0.72,
+  opacity: 0.65,
   sensitivity: 1.0,
   deadzone: 0.08,
   vibration: true,
   mapping: "standard",
 };
 
-const CTRL_STORAGE_KEY = "cr_ps5_player_settings_v2";
+const CTRL_STORAGE_KEY = "cr_controller_settings_v3";
 const QUALITY_STORAGE_KEY = "cr_stream_quality_v2";
 
 function loadSavedControllerSettings(): ControllerSettings {
@@ -810,7 +813,9 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
     const controllerStatusLabel = physicalPadConnected
       ? physicalPadName || "Physical Controller"
       : virtualPadActive || ctrlSettings.mode === "touch"
-      ? "PS5 DualSense Touch"
+      ? ctrlSettings.style === "dualsense"
+        ? "PS5 DualSense Touch"
+        : "Moonlight Built-In Pad"
       : "Keyboard & Mouse";
 
     return (
@@ -1070,6 +1075,34 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
           <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4 text-xs">
             {activeTab === "controller" ? (
               <>
+                {/* Controller Style (Moonlight Built-in vs PS5 DualSense) */}
+                <div>
+                  <label className="mb-1.5 block text-[11px] font-medium text-[#d1d1d1]">
+                    On-Screen Style
+                  </label>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {(
+                      [
+                        { id: "moonlight", label: "Moonlight Classic" },
+                        { id: "dualsense", label: "PS5 DualSense" },
+                      ] as const
+                    ).map((st) => (
+                      <button
+                        key={st.id}
+                        type="button"
+                        onClick={() => updateCtrlSettings({ style: st.id })}
+                        className={`rounded-lg border px-2.5 py-2 text-[11px] font-medium transition ${
+                          ctrlSettings.style === st.id
+                            ? "border-[#00b8d4] bg-[#00b8d4]/15 text-[#8ee8f5]"
+                            : "border-[#2b2e38] bg-[#1c1f27] text-[#d1d1d1] hover:border-[#5c5c5c]"
+                        }`}
+                      >
+                        {st.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
                 {/* Input Mode */}
                 <div>
                   <label className="mb-1.5 block text-[11px] font-medium text-[#d1d1d1]">
@@ -1079,7 +1112,7 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
                     {(
                       [
                         { id: "auto", label: "Auto" },
-                        { id: "touch", label: "DualSense Touch" },
+                        { id: "touch", label: "Touch Pad" },
                         { id: "physical", label: "Bluetooth Pad" },
                         { id: "kbm", label: "Key / Mouse" },
                       ] as const

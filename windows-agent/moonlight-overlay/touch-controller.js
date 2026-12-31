@@ -1,21 +1,18 @@
-/* CloudRig PS5 DualSense-Inspired Touch Controller for moonlight-web (v2.0)
+/* CloudRig Built-In On-Screen Controller for moonlight-web (v3.0)
+ * Default: Moonlight Classic (clean translucent monochrome frosted circles
+ * matching the official Moonlight Android built-in controller layout).
+ * Optional style toggle: PlayStation DualSense symbols (△ ○ ✕ □).
  *
- * Fixes the 1-2s joystick interruption bug at its root:
- *  1. Uses window-level Touch Events (touchstart/touchmove/touchend/touchcancel)
- *     keyed by touch.identifier instead of relying on element pointercapture
- *     (which Android Chrome & iOS Safari cancel after ~500-1200ms stationary holds).
- *  2. Uses separate mouse/pen Pointer Events (pointerType !== "touch") so there
- *     is zero double-firing or conflicting input.
- *  3. Prevents contextmenu / selectstart / dragstart / accidental gestures on
- *     controller zones and root stream surface.
- *  4. Applies true radial dead-zone with smooth rescaling & sensitivity curve
- *     for buttery 360-degree and diagonal analog movement.
- *  5. Keeps a single stable virtual gamepad slot + live keep-alive timestamp
- *     with NO duplicate 2.5s gamepadconnected reset event.
- *  6. Safely releases all pressed inputs on blur, visibilitychange, pagehide,
- *     mode change, disconnect, or parent postMessage reset.
- *  7. Syncs live settings, quality presets, and controller telemetry with the
- *     CloudRig parent frame via postMessage (strict origin check).
+ * Input reliability guarantees:
+ *  - Window-level Touch Events keyed by touch.identifier (never drops on
+ *    Android Chrome / iOS Safari lostpointercapture after 1-2s holds).
+ *  - Generous floating stick capture zone so thumbs never miss or slip off.
+ *  - Multi-touch safe: releasing/cancelling another finger NEVER drops a
+ *    held joystick or trigger.
+ *  - True radial dead-zone with smooth linear rescaling & sensitivity curve.
+ *  - Separate mouse/pen Pointer Event path (zero double-firing).
+ *  - Safe release on blur, visibilitychange, pagehide, exit, or reset.
+ *  - Clean postMessage bridge with CloudRig's single floating arrow overlay.
  */
 (function () {
   "use strict";
@@ -35,11 +32,12 @@
     "http://127.0.0.1:3000",
   ]);
 
-  const STORAGE_KEY_SETTINGS = "cr_ps5_controller_settings_v2";
+  const STORAGE_KEY_SETTINGS = "cr_controller_settings_v3";
   const DEFAULT_SETTINGS = {
     mode: "auto", // "auto" | "touch" | "physical" | "kbm"
+    style: "moonlight", // "moonlight" | "dualsense"
     scale: 1.0, // 0.75 - 1.35
-    opacity: 0.72, // 0.25 - 1.0
+    opacity: 0.65, // 0.25 - 1.0
     sensitivity: 1.0, // 0.5 - 1.6
     deadzone: 0.08, // 0.04 - 0.25
     vibration: true,
@@ -55,8 +53,7 @@
     try {
       const raw = localStorage.getItem(STORAGE_KEY_SETTINGS);
       if (raw) {
-        const parsed = JSON.parse(raw);
-        return Object.assign({}, DEFAULT_SETTINGS, parsed);
+        return Object.assign({}, DEFAULT_SETTINGS, JSON.parse(raw));
       }
     } catch (_) {}
     return Object.assign({}, DEFAULT_SETTINGS);
@@ -70,26 +67,18 @@
 
   let settings = loadSettings();
 
-  // Pre-seed low-latency moonlight-web settings BEFORE stream.js parses mlSettings
   function applyMoonlightSettings(qualityPreset) {
     try {
       const raw = localStorage.getItem("mlSettings");
       const current = raw ? JSON.parse(raw) : {};
       const next = Object.assign({}, current);
 
-      // Always hide moonlight's own sidebar button when embedded so only CloudRig's
-      // single floating arrow appears during gameplay.
-      if (IS_EMBEDDED) {
-        next.hideSidebarButton = true;
-      }
-
+      if (IS_EMBEDDED) next.hideSidebarButton = true;
       if (!current.videoCodec) next.videoCodec = "h264";
       if (!current.fps) next.fps = 60;
       if (!current.bitrate) next.bitrate = 8000;
       if (!current.videoSize) next.videoSize = "custom";
-      if (!current.videoSizeCustom) {
-        next.videoSizeCustom = { width: 1280, height: 720 };
-      }
+      if (!current.videoSizeCustom) next.videoSizeCustom = { width: 1280, height: 720 };
 
       if (qualityPreset === "low_latency") {
         next.bitrate = 4500;
@@ -111,7 +100,6 @@
         next.videoSizeCustom = { width: 1920, height: 1080 };
       }
 
-      // Ensure zero extra controller send throttle
       next.controllerConfig = Object.assign({}, next.controllerConfig || {}, {
         sendIntervalOverride: null,
       });
@@ -122,7 +110,6 @@
 
   applyMoonlightSettings(null);
 
-  // Track physical gamepads cleanly (never conflicting with virtual slot)
   let physicalGamepadName = null;
   let physicalConnected = false;
 
@@ -155,11 +142,9 @@
   function isVirtualActive() {
     if (settings.mode === "touch") return true;
     if (settings.mode === "physical" || settings.mode === "kbm") return false;
-    // "auto": show DualSense touch overlay on touch devices when no physical pad is connected
     return isTouchCapable && !physicalConnected;
   }
 
-  // Standard 17-button, 4-axis W3C Gamepad state (mutated cleanly in-place)
   const rawButtons = Array.from({ length: 17 }, function () {
     return { pressed: false, touched: false, value: 0 };
   });
@@ -170,7 +155,7 @@
   const mappedAxes = [0, 0, 0, 0];
 
   let lastTimestamp = performance.now();
-  let virtualSlot = null; // assigned once cleanly and kept stable!
+  let virtualSlot = null;
   let virtualAnnounced = false;
 
   const hapticActuator = {
@@ -179,14 +164,9 @@
     playEffect: function (_type, params) {
       try {
         if (settings.vibration && navigator.vibrate && params) {
-          const strength = Math.max(
-            params.strongMagnitude || 0,
-            params.weakMagnitude || 0
-          );
+          const strength = Math.max(params.strongMagnitude || 0, params.weakMagnitude || 0);
           if (strength > 0.12) {
-            navigator.vibrate(
-              Math.min(120, Math.round((params.duration || 60) * strength))
-            );
+            navigator.vibrate(Math.min(120, Math.round((params.duration || 60) * strength)));
           }
         }
       } catch (_) {}
@@ -201,7 +181,6 @@
   };
 
   function applyMapping() {
-    // Copy buttons first
     for (let i = 0; i < 17; i++) {
       mappedButtons[i].pressed = rawButtons[i].pressed;
       mappedButtons[i].touched = rawButtons[i].touched;
@@ -209,12 +188,7 @@
     }
 
     if (settings.mapping === "swap_xo") {
-      // Swap Cross (0) <-> Circle (1)
-      const tmp = {
-        p: rawButtons[0].pressed,
-        t: rawButtons[0].touched,
-        v: rawButtons[0].value,
-      };
+      const tmp = { p: rawButtons[0].pressed, t: rawButtons[0].touched, v: rawButtons[0].value };
       mappedButtons[0].pressed = rawButtons[1].pressed;
       mappedButtons[0].touched = rawButtons[1].touched;
       mappedButtons[0].value = rawButtons[1].value;
@@ -222,7 +196,6 @@
       mappedButtons[1].touched = tmp.t;
       mappedButtons[1].value = tmp.v;
     } else if (settings.mapping === "swap_triggers") {
-      // Swap L1 (4) <-> L2 (6) and R1 (5) <-> R2 (7)
       mappedButtons[4].pressed = rawButtons[6].pressed;
       mappedButtons[4].touched = rawButtons[6].touched;
       mappedButtons[4].value = rawButtons[6].value;
@@ -238,7 +211,6 @@
       mappedButtons[7].value = rawButtons[5].value;
     }
 
-    // Copy axes (with optional stick swap)
     if (settings.mapping === "swap_sticks") {
       mappedAxes[0] = rawAxes[2];
       mappedAxes[1] = rawAxes[3];
@@ -264,9 +236,8 @@
     );
   }
 
-  // Reusable snapshot object to eliminate GC churn inside 60fps getGamepads() loop
   const virtualSnapshot = {
-    id: "DualSense Wireless Controller (CloudRig Virtual)",
+    id: "Xbox 360 Controller (CloudRig Built-in Virtual)",
     index: 0,
     connected: true,
     timestamp: lastTimestamp,
@@ -281,11 +252,7 @@
 
   function getStableVirtualSnapshot() {
     applyMapping();
-    // Keep timestamp fresh whenever any control is actively held so downstream
-    // pollers never treat a sustained hold as idle/stale.
-    if (hasActiveInput()) {
-      lastTimestamp = performance.now();
-    }
+    if (hasActiveInput()) lastTimestamp = performance.now();
     virtualSnapshot.index = virtualSlot === null ? 0 : virtualSlot;
     virtualSnapshot.timestamp = lastTimestamp;
     return virtualSnapshot;
@@ -323,11 +290,8 @@
     }
 
     if (isVirtualActive()) {
-      // Pick slot once and keep it stable unless a real physical pad occupies that exact slot
       if (virtualSlot === null || cachedList[virtualSlot]) {
-        const freeIdx = cachedList.findIndex(function (g) {
-          return !g;
-        });
+        const freeIdx = cachedList.findIndex(function (g) { return !g; });
         virtualSlot = freeIdx !== -1 ? freeIdx : 0;
       }
       if (!cachedList[virtualSlot]) {
@@ -373,7 +337,6 @@
   function announceVirtualIfNeeded() {
     const active = isVirtualActive();
     if (active && !virtualAnnounced) {
-      // Allocate slot before announcing
       patchedGetGamepads();
       dispatchGamepadEvent("gamepadconnected");
       virtualAnnounced = true;
@@ -396,7 +359,6 @@
     }
   }
 
-  // True radial dead-zone with smooth linear rescaling & sensitivity curve
   function setRadialAxis(xIdx, yIdx, normX, normY) {
     const dz = Math.max(0.02, Math.min(0.3, Number(settings.deadzone) || 0.08));
     const sens = Math.max(0.5, Math.min(1.6, Number(settings.sensitivity) || 1.0));
@@ -406,7 +368,6 @@
     let fy = 0;
 
     if (mag > dz) {
-      // Smoothly rescale (dz..1) -> (0..1) so movement starts smoothly with zero jump
       const scaled = Math.min(1, ((mag - dz) / (1 - dz)) * sens);
       const ux = normX / mag;
       const uy = normY / mag;
@@ -423,13 +384,10 @@
 
   function tapHaptic(ms) {
     try {
-      if (settings.vibration && navigator.vibrate) {
-        navigator.vibrate(ms || 10);
-      }
+      if (settings.vibration && navigator.vibrate) navigator.vibrate(ms || 8);
     } catch (_) {}
   }
 
-  // Visual cleanup hooks registered by sticks & buttons
   const visualResets = [];
 
   function resetAllInputs() {
@@ -444,43 +402,43 @@
     rawAxes[3] = 0;
     lastTimestamp = performance.now();
     for (let i = 0; i < visualResets.length; i++) {
-      try {
-        visualResets[i]();
-      } catch (_) {}
+      try { visualResets[i](); } catch (_) {}
     }
   }
 
-  // Bind single button with independent Touch & Mouse/Pen tracking (NO lostpointercapture drops!)
+  function touchListContains(touchList, id) {
+    if (!touchList) return false;
+    for (let i = 0; i < touchList.length; i++) {
+      if (touchList[i].identifier === id) return true;
+    }
+    return false;
+  }
+
   function bindButton(el, btnIndex, isTrigger) {
     const activeTouches = new Set();
     const activeMouse = new Set();
 
-    const sync = () => {
+    const sync = function () {
       const pressed = activeTouches.size > 0 || activeMouse.size > 0;
       el.classList.toggle("pressed", pressed);
       setButton(btnIndex, pressed, isTrigger ? 1.0 : 1);
     };
 
-    const reset = () => {
+    visualResets.push(function () {
       activeTouches.clear();
       activeMouse.clear();
       el.classList.remove("pressed");
-    };
-    visualResets.push(reset);
+    });
 
-    el.addEventListener(
-      "touchstart",
-      function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        for (let i = 0; i < e.changedTouches.length; i++) {
-          activeTouches.add(e.changedTouches[i].identifier);
-        }
-        sync();
-        tapHaptic(10);
-      },
-      { passive: false }
-    );
+    el.addEventListener("touchstart", function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        activeTouches.add(e.changedTouches[i].identifier);
+      }
+      sync();
+      tapHaptic(8);
+    }, { passive: false });
 
     const endTouch = function (e) {
       e.preventDefault();
@@ -488,24 +446,25 @@
       for (let i = 0; i < e.changedTouches.length; i++) {
         activeTouches.delete(e.changedTouches[i].identifier);
       }
+      // Safety: also prune any touch IDs no longer present on screen
+      if (e.touches) {
+        activeTouches.forEach(function (id) {
+          if (!touchListContains(e.touches, id)) activeTouches.delete(id);
+        });
+      }
       sync();
     };
     el.addEventListener("touchend", endTouch, { passive: false });
     el.addEventListener("touchcancel", endTouch, { passive: false });
 
-    // Mouse/pen only (ignore touch pointer events to prevent double-handling)
-    el.addEventListener(
-      "pointerdown",
-      function (e) {
-        if (e.pointerType === "touch") return;
-        e.preventDefault();
-        e.stopPropagation();
-        activeMouse.add(e.pointerId);
-        sync();
-        tapHaptic(10);
-      },
-      { passive: false }
-    );
+    el.addEventListener("pointerdown", function (e) {
+      if (e.pointerType === "touch") return;
+      e.preventDefault();
+      e.stopPropagation();
+      activeMouse.add(e.pointerId);
+      sync();
+      tapHaptic(8);
+    }, { passive: false });
 
     window.addEventListener("pointerup", function (e) {
       if (e.pointerType === "touch" || !activeMouse.has(e.pointerId)) return;
@@ -519,41 +478,34 @@
     });
   }
 
-  // Bind D-Pad as a single touch surface so sliding between directions (e.g. Up -> Up+Right) is seamless
+  // Unified 8-way Moonlight D-Pad (supports sliding cleanly between directions)
   function bindDpadCluster(dpadEl, btnMap) {
-    const activeTouches = new Map(); // id -> {x, y}
+    const activeTouches = new Map();
     let mouseDown = false;
     let mousePos = null;
 
-    const btnEls = btnMap.map(function (b) {
-      return { idx: b.idx, el: b.el };
-    });
-
-    const recompute = () => {
+    const recompute = function () {
       const pressedSet = new Set();
       const rect = dpadEl.getBoundingClientRect();
       const cx = rect.left + rect.width / 2;
       const cy = rect.top + rect.height / 2;
-      const minR = rect.width * 0.14;
+      const minR = rect.width * 0.12;
 
       const evalPoint = function (x, y) {
         const dx = x - cx;
         const dy = y - cy;
         if (Math.hypot(dx, dy) < minR) return;
-        const angle = (Math.atan2(dy, dx) * 180) / Math.PI; // -180..180
-        // 8-way cone mapping for crisp diagonal D-pad support
-        if (angle > -67.5 && angle < 67.5) pressedSet.add(15); // Right
-        if (angle > 112.5 || angle < -112.5) pressedSet.add(14); // Left
-        if (angle > -157.5 && angle < -22.5) pressedSet.add(12); // Up
-        if (angle > 22.5 && angle < 157.5) pressedSet.add(13); // Down
+        const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+        if (angle > -67.5 && angle < 67.5) pressedSet.add(15);
+        if (angle > 112.5 || angle < -112.5) pressedSet.add(14);
+        if (angle > -157.5 && angle < -22.5) pressedSet.add(12);
+        if (angle > 22.5 && angle < 157.5) pressedSet.add(13);
       };
 
-      activeTouches.forEach(function (pt) {
-        evalPoint(pt.x, pt.y);
-      });
+      activeTouches.forEach(function (pt) { evalPoint(pt.x, pt.y); });
       if (mouseDown && mousePos) evalPoint(mousePos.x, mousePos.y);
 
-      btnEls.forEach(function (b) {
+      btnMap.forEach(function (b) {
         const p = pressedSet.has(b.idx);
         b.el.classList.toggle("pressed", p);
         setButton(b.idx, p, 1);
@@ -564,58 +516,46 @@
       activeTouches.clear();
       mouseDown = false;
       mousePos = null;
-      btnEls.forEach(function (b) {
-        b.el.classList.remove("pressed");
-      });
+      btnMap.forEach(function (b) { b.el.classList.remove("pressed"); });
     });
 
-    dpadEl.addEventListener(
-      "touchstart",
-      function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        for (let i = 0; i < e.changedTouches.length; i++) {
-          const t = e.changedTouches[i];
+    dpadEl.addEventListener("touchstart", function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        activeTouches.set(t.identifier, { x: t.clientX, y: t.clientY });
+      }
+      recompute();
+      tapHaptic(6);
+    }, { passive: false });
+
+    window.addEventListener("touchmove", function (e) {
+      if (activeTouches.size === 0) return;
+      let hit = false;
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        if (activeTouches.has(t.identifier)) {
           activeTouches.set(t.identifier, { x: t.clientX, y: t.clientY });
+          hit = true;
         }
+      }
+      if (hit) {
+        e.preventDefault();
         recompute();
-        tapHaptic(8);
-      },
-      { passive: false }
-    );
+      }
+    }, { passive: false });
 
-    window.addEventListener(
-      "touchmove",
-      function (e) {
-        if (activeTouches.size === 0) return;
-        let touched = false;
-        for (let i = 0; i < e.changedTouches.length; i++) {
-          const t = e.changedTouches[i];
-          if (activeTouches.has(t.identifier)) {
-            activeTouches.set(t.identifier, { x: t.clientX, y: t.clientY });
-            touched = true;
-          }
-        }
-        if (touched) {
-          e.preventDefault();
-          recompute();
-        }
-      },
-      { passive: false }
-    );
-
-    const endDpadTouch = function (e) {
+    const endDpad = function (e) {
       if (activeTouches.size === 0) return;
       let changed = false;
       for (let i = 0; i < e.changedTouches.length; i++) {
-        if (activeTouches.delete(e.changedTouches[i].identifier)) {
-          changed = true;
-        }
+        if (activeTouches.delete(e.changedTouches[i].identifier)) changed = true;
       }
       if (changed) recompute();
     };
-    window.addEventListener("touchend", endDpadTouch, { passive: false });
-    window.addEventListener("touchcancel", endDpadTouch, { passive: false });
+    window.addEventListener("touchend", endDpad, { passive: false });
+    window.addEventListener("touchcancel", endDpad, { passive: false });
 
     dpadEl.addEventListener("pointerdown", function (e) {
       if (e.pointerType === "touch") return;
@@ -624,7 +564,7 @@
       mouseDown = true;
       mousePos = { x: e.clientX, y: e.clientY };
       recompute();
-      tapHaptic(8);
+      tapHaptic(6);
     });
     window.addEventListener("pointermove", function (e) {
       if (e.pointerType === "touch" || !mouseDown) return;
@@ -639,19 +579,32 @@
     });
   }
 
-  // Bind Analog Joystick using window-level Touch tracking (ZERO 1-2s drops!)
-  function bindStick(baseEl, nubEl, xAxisIdx, yAxisIdx) {
+  // Dynamic floating-friendly Moonlight Analog Stick (zero missed touches, zero 1-2s drops!)
+  function bindStick(hitZoneEl, baseEl, nubEl, xAxisIdx, yAxisIdx) {
     let activeTouchId = null;
     let activeMouseId = null;
     let centerX = 0;
     let centerY = 0;
     let maxRadius = 40;
 
-    const recalibrate = function () {
+    const recalibrate = function (touchX, touchY) {
       const rect = baseEl.getBoundingClientRect();
-      centerX = rect.left + rect.width / 2;
-      centerY = rect.top + rect.height / 2;
-      maxRadius = Math.max(24, rect.width * 0.36);
+      const baseCx = rect.left + rect.width / 2;
+      const baseCy = rect.top + rect.height / 2;
+      maxRadius = Math.max(28, rect.width * 0.40);
+      // Anchor at true ring center when touching inside the stick so pushing to
+      // the rim gives an instant 100% sprint (-1.0). Only nudge origin if the
+      // thumb started outside the ring inside the generous outer hit halo.
+      const offX = touchX - baseCx;
+      const offY = touchY - baseCy;
+      const offDist = Math.hypot(offX, offY);
+      if (offDist > maxRadius * 1.15) {
+        centerX = baseCx + (offX / offDist) * (offDist - maxRadius);
+        centerY = baseCy + (offY / offDist) * (offDist - maxRadius);
+      } else {
+        centerX = baseCx;
+        centerY = baseCy;
+      }
     };
 
     const applyClientPoint = function (clientX, clientY) {
@@ -678,39 +631,30 @@
 
     visualResets.push(releaseStick);
 
-    // TOUCH PATH (window-level tracking — completely immune to lostpointercapture!)
-    baseEl.addEventListener(
-      "touchstart",
-      function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        if (activeTouchId !== null) return;
-        const t = e.changedTouches[0];
-        if (!t) return;
-        activeTouchId = t.identifier;
-        recalibrate();
-        baseEl.classList.add("active");
-        applyClientPoint(t.clientX, t.clientY);
-        tapHaptic(8);
-      },
-      { passive: false }
-    );
+    hitZoneEl.addEventListener("touchstart", function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (activeTouchId !== null) return;
+      const t = e.changedTouches[0];
+      if (!t) return;
+      activeTouchId = t.identifier;
+      recalibrate(t.clientX, t.clientY);
+      baseEl.classList.add("active");
+      applyClientPoint(t.clientX, t.clientY);
+      tapHaptic(6);
+    }, { passive: false });
 
-    window.addEventListener(
-      "touchmove",
-      function (e) {
-        if (activeTouchId === null) return;
-        for (let i = 0; i < e.changedTouches.length; i++) {
-          const t = e.changedTouches[i];
-          if (t.identifier === activeTouchId) {
-            e.preventDefault();
-            applyClientPoint(t.clientX, t.clientY);
-            return;
-          }
+    window.addEventListener("touchmove", function (e) {
+      if (activeTouchId === null) return;
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        if (t.identifier === activeTouchId) {
+          e.preventDefault();
+          applyClientPoint(t.clientX, t.clientY);
+          return;
         }
-      },
-      { passive: false }
-    );
+      }
+    }, { passive: false });
 
     const onWindowTouchEnd = function (e) {
       if (activeTouchId === null) return;
@@ -720,24 +664,23 @@
           return;
         }
       }
+      // Also guard against phantom dropped touches
+      if (e.touches && !touchListContains(e.touches, activeTouchId)) {
+        releaseStick();
+      }
     };
     window.addEventListener("touchend", onWindowTouchEnd, { passive: false });
     window.addEventListener("touchcancel", onWindowTouchEnd, { passive: false });
 
-    // MOUSE / PEN PATH (desktop browser testing)
-    baseEl.addEventListener(
-      "pointerdown",
-      function (e) {
-        if (e.pointerType === "touch" || activeMouseId !== null) return;
-        e.preventDefault();
-        e.stopPropagation();
-        activeMouseId = e.pointerId;
-        recalibrate();
-        baseEl.classList.add("active");
-        applyClientPoint(e.clientX, e.clientY);
-      },
-      { passive: false }
-    );
+    hitZoneEl.addEventListener("pointerdown", function (e) {
+      if (e.pointerType === "touch" || activeMouseId !== null) return;
+      e.preventDefault();
+      e.stopPropagation();
+      activeMouseId = e.pointerId;
+      recalibrate(e.clientX, e.clientY);
+      baseEl.classList.add("active");
+      applyClientPoint(e.clientX, e.clientY);
+    }, { passive: false });
 
     window.addEventListener("pointermove", function (e) {
       if (e.pointerType === "touch" || e.pointerId !== activeMouseId) return;
@@ -760,13 +703,11 @@
     return node;
   }
 
-  function makeSvg(innerHtml, viewBox) {
+  function makeSvg(innerHtml) {
     const span = document.createElement("span");
     span.className = "cr-ps-icon";
     span.innerHTML =
-      '<svg viewBox="' +
-      (viewBox || "0 0 24 24") +
-      '" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">' +
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
       innerHtml +
       "</svg>";
     return span;
@@ -774,11 +715,46 @@
 
   let overlayEl = null;
   let toggleBarEl = null;
+  let refs = {};
+
+  function applyStyleLabels() {
+    if (!overlayEl || !refs.l2) return;
+    const isPS = settings.style === "dualsense";
+    overlayEl.dataset.style = isPS ? "dualsense" : "moonlight";
+
+    refs.l2.textContent = isPS ? "L2" : "LT";
+    refs.l1.textContent = isPS ? "L1" : "LB";
+    refs.r2.textContent = isPS ? "R2" : "RT";
+    refs.r1.textContent = isPS ? "R1" : "RB";
+    refs.l3.textContent = isPS ? "L3" : "LS";
+    refs.r3.textContent = isPS ? "R3" : "RS";
+    refs.back.textContent = isPS ? "CREATE" : "SELECT";
+    refs.home.textContent = isPS ? "PS" : "⌂";
+    refs.start.textContent = isPS ? "OPTIONS" : "START";
+
+    refs.tri.innerHTML = "";
+    refs.cir.innerHTML = "";
+    refs.sq.innerHTML = "";
+    refs.cross.innerHTML = "";
+
+    if (isPS) {
+      refs.tri.appendChild(makeSvg('<polygon points="12,4 20,19 4,19"/>'));
+      refs.sq.appendChild(makeSvg('<rect x="5" y="5" width="14" height="14" rx="1"/>'));
+      refs.cir.appendChild(makeSvg('<circle cx="12" cy="12" r="7.5"/>'));
+      refs.cross.appendChild(makeSvg('<path d="M6 6l12 12M18 6L6 18"/>'));
+    } else {
+      refs.tri.textContent = "Y";
+      refs.sq.textContent = "X";
+      refs.cir.textContent = "B";
+      refs.cross.textContent = "A";
+    }
+  }
 
   function applyVisualSettings() {
     if (!overlayEl) return;
     overlayEl.style.setProperty("--cr-vc-opacity", String(settings.opacity));
     overlayEl.style.setProperty("--cr-vc-scale", String(settings.scale));
+    applyStyleLabels();
     syncVisibility();
   }
 
@@ -790,7 +766,7 @@
       const btn = toggleBarEl.querySelector(".cr-vc-toggle-main");
       if (btn) {
         btn.classList.toggle("active", active);
-        btn.textContent = active ? "DualSense ON" : "DualSense OFF";
+        btn.textContent = active ? "Controller ON" : "Controller OFF";
       }
     }
     announceVirtualIfNeeded();
@@ -799,31 +775,31 @@
   function notifyParentStatus() {
     if (!IS_EMBEDDED) return;
     try {
-      const payload = {
-        type: "cloudrig:status",
-        virtualActive: isVirtualActive(),
-        physicalConnected: physicalConnected,
-        physicalGamepadName: physicalGamepadName,
-        mode: settings.mode,
-        scale: settings.scale,
-        opacity: settings.opacity,
-        sensitivity: settings.sensitivity,
-        deadzone: settings.deadzone,
-        vibration: settings.vibration,
-        mapping: settings.mapping,
-        touchCapable: isTouchCapable,
-      };
-      window.parent.postMessage(payload, "*");
+      window.parent.postMessage(
+        {
+          type: "cloudrig:status",
+          virtualActive: isVirtualActive(),
+          physicalConnected: physicalConnected,
+          physicalGamepadName: physicalGamepadName,
+          mode: settings.mode,
+          style: settings.style,
+          scale: settings.scale,
+          opacity: settings.opacity,
+          sensitivity: settings.sensitivity,
+          deadzone: settings.deadzone,
+          vibration: settings.vibration,
+          mapping: settings.mapping,
+          touchCapable: isTouchCapable,
+        },
+        "*"
+      );
     } catch (_) {}
   }
 
   function handleParentMessage(event) {
     if (!event || !event.data || typeof event.data !== "object") return;
     if (event.origin && !ALLOWED_ORIGINS.has(event.origin)) {
-      // Allow same-origin / vercel preview deployments safely
-      if (!/^https:\/\/nepal-hub12[a-z0-9-]*\.vercel\.app$/i.test(event.origin)) {
-        return;
-      }
+      if (!/^https:\/\/nepal-hub12[a-z0-9-]*\.vercel\.app$/i.test(event.origin)) return;
     }
 
     const msg = event.data;
@@ -834,6 +810,7 @@
     } else if (msg.type === "cloudrig:settings" && msg.settings) {
       const s = msg.settings;
       if (typeof s.mode === "string") settings.mode = s.mode;
+      if (s.style === "moonlight" || s.style === "dualsense") settings.style = s.style;
       if (typeof s.scale === "number") settings.scale = Math.max(0.75, Math.min(1.35, s.scale));
       if (typeof s.opacity === "number") settings.opacity = Math.max(0.25, Math.min(1.0, s.opacity));
       if (typeof s.sensitivity === "number") settings.sensitivity = Math.max(0.5, Math.min(1.6, s.sensitivity));
@@ -846,10 +823,7 @@
     } else if (msg.type === "cloudrig:quality" && msg.preset) {
       applyMoonlightSettings(msg.preset);
       try {
-        window.parent.postMessage(
-          { type: "cloudrig:quality-applied", preset: msg.preset },
-          "*"
-        );
+        window.parent.postMessage({ type: "cloudrig:quality-applied", preset: msg.preset }, "*");
       } catch (_) {}
     } else if (msg.type === "cloudrig:toggle-sidebar") {
       const btn = document.getElementById("sidebar-button");
@@ -860,7 +834,6 @@
   function buildUI() {
     if (document.getElementById("cr-vc-overlay")) return;
 
-    // Prevent browser context menu / long-press selection on stream canvas
     document.addEventListener("contextmenu", function (e) {
       if (isVirtualActive()) e.preventDefault();
     });
@@ -870,69 +843,65 @@
       }
     });
 
-    // Build PS5 DualSense-inspired overlay
     overlayEl = el("div");
     overlayEl.id = "cr-vc-overlay";
+    overlayEl.dataset.style = settings.style;
     overlayEl.style.setProperty("--cr-vc-opacity", String(settings.opacity));
     overlayEl.style.setProperty("--cr-vc-scale", String(settings.scale));
 
-    // Left Shoulders: L2 (6), L1 (4)
+    // Top-left & top-right shoulders (classic Moonlight horizontal pair!)
     const shLeft = el("div", "cr-vc-zone cr-vc-shoulders-left");
-    const l2 = el("div", "cr-vc-interactive cr-vc-shoulder trigger", "L2");
-    const l1 = el("div", "cr-vc-interactive cr-vc-shoulder", "L1");
+    const l2 = el("div", "cr-vc-interactive cr-vc-shoulder trigger", "LT");
+    const l1 = el("div", "cr-vc-interactive cr-vc-shoulder", "LB");
     bindButton(l2, 6, true);
     bindButton(l1, 4, false);
     shLeft.append(l2, l1);
 
-    // Right Shoulders: R2 (7), R1 (5)
     const shRight = el("div", "cr-vc-zone cr-vc-shoulders-right");
-    const r2 = el("div", "cr-vc-interactive cr-vc-shoulder trigger", "R2");
-    const r1 = el("div", "cr-vc-interactive cr-vc-shoulder", "R1");
-    bindButton(r2, 7, true);
+    const r1 = el("div", "cr-vc-interactive cr-vc-shoulder", "RB");
+    const r2 = el("div", "cr-vc-interactive cr-vc-shoulder trigger", "RT");
     bindButton(r1, 5, false);
-    shRight.append(r2, r1);
+    bindButton(r2, 7, true);
+    shRight.append(r1, r2);
 
-    // Left Analog Stick + L3 (10)
+    // Left analog stick with generous floating hit zone
     const lsWrap = el("div", "cr-vc-zone cr-vc-stick-wrap-left");
-    const l3 = el("div", "cr-vc-interactive cr-vc-mini", "L3");
+    const l3 = el("div", "cr-vc-interactive cr-vc-mini", "LS");
     bindButton(l3, 10, false);
-    const lsBase = el("div", "cr-vc-interactive cr-vc-stick-base");
-    const lsNub = el("div", "cr-vc-stick-nub", "L");
+    const lsHit = el("div", "cr-vc-interactive cr-vc-stick-hit");
+    const lsBase = el("div", "cr-vc-stick-base");
+    const lsNub = el("div", "cr-vc-stick-nub");
     lsBase.appendChild(lsNub);
-    bindStick(lsBase, lsNub, 0, 1);
-    lsWrap.append(l3, lsBase);
+    lsHit.appendChild(lsBase);
+    bindStick(lsHit, lsBase, lsNub, 0, 1);
+    lsWrap.append(l3, lsHit);
 
-    // Right Analog Stick + R3 (11)
+    // Right analog stick with generous floating hit zone
     const rsWrap = el("div", "cr-vc-zone cr-vc-stick-wrap-right");
-    const r3 = el("div", "cr-vc-interactive cr-vc-mini", "R3");
+    const r3 = el("div", "cr-vc-interactive cr-vc-mini", "RS");
     bindButton(r3, 11, false);
-    const rsBase = el("div", "cr-vc-interactive cr-vc-stick-base");
-    const rsNub = el("div", "cr-vc-stick-nub", "R");
+    const rsHit = el("div", "cr-vc-interactive cr-vc-stick-hit");
+    const rsBase = el("div", "cr-vc-stick-base");
+    const rsNub = el("div", "cr-vc-stick-nub");
     rsBase.appendChild(rsNub);
-    bindStick(rsBase, rsNub, 2, 3);
-    rsWrap.append(r3, rsBase);
+    rsHit.appendChild(rsBase);
+    bindStick(rsHit, rsBase, rsNub, 2, 3);
+    rsWrap.append(r3, rsHit);
 
-    // DualSense D-Pad (unified 8-way diagonal touch surface!)
+    // Unified 8-way D-Pad
     const dpad = el("div", "cr-vc-zone cr-vc-interactive cr-vc-dpad");
     const dUp = el("div", "cr-vc-dpad-btn");
-    dUp.appendChild(makeSvg('<path d="M12 6l5 8H7z"/>'));
+    dUp.appendChild(makeSvg('<path d="M12 7l5 7H7z"/>'));
     const dDown = el("div", "cr-vc-dpad-btn");
-    dDown.appendChild(makeSvg('<path d="M12 18l-5-8h10z"/>'));
+    dDown.appendChild(makeSvg('<path d="M12 17l-5-7h10z"/>'));
     const dLeft = el("div", "cr-vc-dpad-btn");
-    dLeft.appendChild(makeSvg('<path d="M6 12l8-5v10z"/>'));
+    dLeft.appendChild(makeSvg('<path d="M7 12l7-5v10z"/>'));
     const dRight = el("div", "cr-vc-dpad-btn");
-    dRight.appendChild(makeSvg('<path d="M18 12l-8 5V7z"/>'));
-
+    dRight.appendChild(makeSvg('<path d="M17 12l-7 5V7z"/>'));
     dpad.append(
-      el("div"),
-      dUp,
-      el("div"),
-      dLeft,
-      el("div", "cr-vc-dpad-hub"),
-      dRight,
-      el("div"),
-      dDown,
-      el("div")
+      el("div"), dUp, el("div"),
+      dLeft, el("div", "cr-vc-dpad-hub"), dRight,
+      el("div"), dDown, el("div")
     );
     bindDpadCluster(dpad, [
       { idx: 12, el: dUp },
@@ -941,52 +910,43 @@
       { idx: 15, el: dRight },
     ]);
 
-    // PlayStation Face Buttons (Triangle=3, Square=2, Circle=1, Cross=0)
+    // Face Buttons (classic Moonlight A/B/X/Y OR PlayStation △/○/✕/□)
     const face = el("div", "cr-vc-zone cr-vc-abxy");
     const btnTri = el("div", "cr-vc-interactive cr-vc-face cr-vc-face-tri");
-    btnTri.appendChild(makeSvg('<polygon points="12,4 20,19 4,19"/>'));
     const btnSq = el("div", "cr-vc-interactive cr-vc-face cr-vc-face-sq");
-    btnSq.appendChild(makeSvg('<rect x="5" y="5" width="14" height="14" rx="1"/>'));
     const btnCir = el("div", "cr-vc-interactive cr-vc-face cr-vc-face-cir");
-    btnCir.appendChild(makeSvg('<circle cx="12" cy="12" r="7.5"/>'));
     const btnCross = el("div", "cr-vc-interactive cr-vc-face cr-vc-face-x");
-    btnCross.appendChild(makeSvg('<path d="M6 6l12 12M18 6L6 18"/>'));
-
     bindButton(btnTri, 3, false);
     bindButton(btnSq, 2, false);
     bindButton(btnCir, 1, false);
     bindButton(btnCross, 0, false);
-
     face.append(
-      el("div"),
-      btnTri,
-      el("div"),
-      btnSq,
-      el("div"),
-      btnCir,
-      el("div"),
-      btnCross,
-      el("div")
+      el("div"), btnTri, el("div"),
+      btnSq, el("div"), btnCir,
+      el("div"), btnCross, el("div")
     );
 
-    // Center Create (8), PS (16), Options (9)
+    // Bottom center: SELECT / HOME / START (or CREATE / PS / OPTIONS)
     const center = el("div", "cr-vc-zone cr-vc-center");
-    const createBtn = el("div", "cr-vc-interactive cr-vc-meta", "CREATE");
-    const psBtn = el("div", "cr-vc-interactive cr-vc-meta cr-vc-meta-ps", "PS");
-    const optionsBtn = el("div", "cr-vc-interactive cr-vc-meta", "OPTIONS");
-    bindButton(createBtn, 8, false);
-    bindButton(psBtn, 16, false);
-    bindButton(optionsBtn, 9, false);
-    center.append(createBtn, psBtn, optionsBtn);
+    const backBtn = el("div", "cr-vc-interactive cr-vc-meta", "SELECT");
+    const homeBtn = el("div", "cr-vc-interactive cr-vc-meta cr-vc-meta-ps", "⌂");
+    const startBtn = el("div", "cr-vc-interactive cr-vc-meta", "START");
+    bindButton(backBtn, 8, false);
+    bindButton(homeBtn, 16, false);
+    bindButton(startBtn, 9, false);
+    center.append(backBtn, homeBtn, startBtn);
+
+    refs = { l2, l1, r2, r1, l3, r3, back: backBtn, home: homeBtn, start: startBtn, tri: btnTri, sq: btnSq, cir: btnCir, cross: btnCross };
+    applyStyleLabels();
 
     overlayEl.append(shLeft, shRight, lsWrap, dpad, rsWrap, face, center);
     document.body.appendChild(overlayEl);
 
-    // Only show standalone toggle bar when NOT embedded inside CloudRig iframe
+    // Standalone toggle only when opened outside CloudRig's iframe
     if (!IS_EMBEDDED) {
       toggleBarEl = el("div");
       toggleBarEl.id = "cr-vc-toggle-bar";
-      const toggleBtn = el("button", "cr-vc-pill-btn cr-vc-toggle-main", "DualSense");
+      const toggleBtn = el("button", "cr-vc-pill-btn cr-vc-toggle-main", "Controller");
       toggleBtn.type = "button";
       toggleBtn.addEventListener("click", function (e) {
         e.preventDefault();
@@ -994,24 +954,31 @@
         settings.mode = isVirtualActive() ? "kbm" : "touch";
         saveSettings();
         syncVisibility();
-        tapHaptic(10);
+        tapHaptic(8);
       });
-      toggleBarEl.appendChild(toggleBtn);
+      const styleBtn = el("button", "cr-vc-pill-btn", settings.style === "dualsense" ? "PS5" : "ML");
+      styleBtn.type = "button";
+      styleBtn.addEventListener("click", function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        settings.style = settings.style === "dualsense" ? "moonlight" : "dualsense";
+        styleBtn.textContent = settings.style === "dualsense" ? "PS5" : "ML";
+        saveSettings();
+        applyVisualSettings();
+      });
+      toggleBarEl.append(toggleBtn, styleBtn);
       document.body.appendChild(toggleBarEl);
     }
 
-    // Listen to physical controller attach/detach (non-virtual only)
     window.addEventListener("gamepadconnected", function (e) {
-      const g = e.gamepad;
-      if (g && String(g.id || "").indexOf("CloudRig") === -1) {
+      if (e.gamepad && String(e.gamepad.id || "").indexOf("CloudRig") === -1) {
         scanPhysicalGamepads();
         syncVisibility();
         notifyParentStatus();
       }
     });
     window.addEventListener("gamepaddisconnected", function (e) {
-      const g = e.gamepad;
-      if (g && String(g.id || "").indexOf("CloudRig") === -1) {
+      if (e.gamepad && String(e.gamepad.id || "").indexOf("CloudRig") === -1) {
         scanPhysicalGamepads();
         resetAllInputs();
         syncVisibility();
@@ -1019,7 +986,6 @@
       }
     });
 
-    // Safe input release whenever tab loses focus or page closes
     window.addEventListener("blur", resetAllInputs);
     window.addEventListener("pagehide", resetAllInputs);
     window.addEventListener("beforeunload", resetAllInputs);
@@ -1029,7 +995,6 @@
 
     window.addEventListener("message", handleParentMessage);
 
-    // Initial physical scan + ONE clean virtual gamepad announcement
     scanPhysicalGamepads();
     syncVisibility();
 

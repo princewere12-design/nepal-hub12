@@ -1,4 +1,8 @@
-/* CloudRig PS5 DualSense-Inspired Touch Controller Overlay (v2.0) */
+/* CloudRig Built-In On-Screen Controller (v3.0)
+ * Default: Moonlight Classic — clean translucent monochrome frosted circles
+ * matching the official Moonlight Android built-in controller.
+ * Toggleable: PlayStation DualSense ([data-style="dualsense"]).
+ */
 
 html.stream,
 body.stream,
@@ -21,34 +25,28 @@ body.stream #input {
   gap: 6px;
   pointer-events: auto;
   touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
   font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
 .cr-vc-pill-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 12px;
+  height: 30px;
+  padding: 0 11px;
   border-radius: 9999px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(18, 20, 26, 0.8);
-  color: #e2e8f0;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(0, 0, 0, 0.45);
+  color: #f8fafc;
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.02em;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   cursor: pointer;
 }
 
 .cr-vc-pill-btn.active {
-  border-color: rgba(0, 184, 212, 0.65);
-  background: rgba(0, 184, 212, 0.2);
-  color: #8ee8f5;
+  border-color: rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.16);
 }
 
 #cr-vc-overlay {
@@ -61,11 +59,11 @@ body.stream #input {
   -webkit-touch-callout: none;
   touch-action: none;
   overflow: hidden;
-  --cr-vc-opacity: 0.72;
+  --cr-vc-opacity: 0.65;
   --cr-vc-scale: 1;
   opacity: var(--cr-vc-opacity);
   transition: opacity 0.2s ease;
-  font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
 #cr-vc-overlay.cr-vc-hidden {
@@ -92,69 +90,63 @@ body.stream #input {
   height: 56%;
   pointer-events: none;
 }
-
 .cr-ps-icon svg {
   width: 100%;
   height: 100%;
 }
 
-/* Shoulders: L2/L1, R2/R1 */
+/* ===================================================================== */
+/* SHOULDERS — Classic Moonlight Top-Corner Horizontal Pair              */
+/* ===================================================================== */
 .cr-vc-shoulders-left {
-  top: max(18px, calc(env(safe-area-inset-top) + 12px));
-  left: max(18px, env(safe-area-inset-left));
+  top: max(12px, env(safe-area-inset-top));
+  left: max(14px, env(safe-area-inset-left));
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   gap: 8px;
   transform-origin: top left;
   transform: scale(var(--cr-vc-scale));
 }
 
 .cr-vc-shoulders-right {
-  top: max(54px, calc(env(safe-area-inset-top) + 46px));
-  right: max(18px, env(safe-area-inset-right));
+  top: max(12px, env(safe-area-inset-top));
+  right: max(56px, calc(env(safe-area-inset-right) + 52px));
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   gap: 8px;
   transform-origin: top right;
   transform: scale(var(--cr-vc-scale));
 }
 
 .cr-vc-shoulder {
-  width: 80px;
+  min-width: 68px;
   height: 36px;
-  border-radius: 12px;
-  border: 1.5px solid rgba(255, 255, 255, 0.26);
-  background: rgba(20, 22, 28, 0.56);
-  color: #f4f6fa;
-  font-size: 12px;
+  padding: 0 12px;
+  border-radius: 18px;
+  border: 1.5px solid rgba(255, 255, 255, 0.42);
+  background: rgba(0, 0, 0, 0.3);
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.04em;
   display: flex;
   align-items: center;
   justify-content: center;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
-  transition: transform 0.06s, background 0.06s, border-color 0.06s, box-shadow 0.06s;
-}
-
-.cr-vc-shoulder.trigger {
-  height: 42px;
-  border-radius: 18px 18px 10px 10px;
-  border-color: rgba(142, 232, 245, 0.42);
+  transition: transform 0.05s, background 0.05s, border-color 0.05s;
 }
 
 .cr-vc-shoulder.pressed {
   transform: scale(0.93);
-  background: rgba(0, 184, 212, 0.85);
-  border-color: #8ee8f5;
-  color: #041318;
-  box-shadow: 0 0 18px rgba(0, 184, 212, 0.55);
+  background: rgba(255, 255, 255, 0.45);
+  border-color: #ffffff;
+  color: #0b0d12;
 }
 
-/* Center Menu: Create / PS / Options */
+/* ===================================================================== */
+/* CENTER MENU — SELECT / HOME / START                                   */
+/* ===================================================================== */
 .cr-vc-center {
-  bottom: max(14px, env(safe-area-inset-bottom));
+  bottom: max(12px, env(safe-area-inset-bottom));
   left: 50%;
   transform: translateX(-50%) scale(var(--cr-vc-scale));
   transform-origin: bottom center;
@@ -164,133 +156,126 @@ body.stream #input {
 }
 
 .cr-vc-meta {
-  min-width: 52px;
+  min-width: 50px;
   height: 28px;
   padding: 0 10px;
   border-radius: 9999px;
-  border: 1.25px solid rgba(255, 255, 255, 0.24);
-  background: rgba(20, 22, 28, 0.56);
-  color: #e2e8f0;
+  border: 1.5px solid rgba(255, 255, 255, 0.36);
+  background: rgba(0, 0, 0, 0.28);
+  color: rgba(255, 255, 255, 0.88);
   font-size: 9px;
   font-weight: 700;
-  letter-spacing: 0.09em;
+  letter-spacing: 0.08em;
   display: flex;
   align-items: center;
   justify-content: center;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  transition: transform 0.06s, background 0.06s;
+  transition: transform 0.05s, background 0.05s;
 }
 
 .cr-vc-meta-ps {
-  min-width: 38px;
-  border-color: rgba(0, 184, 212, 0.45);
-  color: #8ee8f5;
+  min-width: 34px;
+  font-size: 13px;
 }
 
 .cr-vc-meta.pressed {
   transform: scale(0.92);
-  background: #ffffff;
-  color: #111318;
+  background: rgba(255, 255, 255, 0.55);
+  color: #0b0d12;
 }
 
-/* Analog Joysticks */
+/* ===================================================================== */
+/* ANALOG STICKS — Generous Floating Hit Zone (zero missed taps!)        */
+/* ===================================================================== */
 .cr-vc-stick-wrap-left {
-  bottom: max(22px, env(safe-area-inset-bottom));
-  left: max(24px, env(safe-area-inset-left));
+  bottom: max(10px, env(safe-area-inset-bottom));
+  left: max(8px, env(safe-area-inset-left));
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 2px;
   transform-origin: bottom left;
   transform: scale(var(--cr-vc-scale));
 }
 
 .cr-vc-stick-wrap-right {
-  bottom: max(18px, env(safe-area-inset-bottom));
-  right: max(164px, calc(env(safe-area-inset-right) + 156px));
+  bottom: max(10px, env(safe-area-inset-bottom));
+  right: max(150px, calc(env(safe-area-inset-right) + 144px));
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 2px;
   transform-origin: bottom center;
   transform: scale(var(--cr-vc-scale));
 }
 
-.cr-vc-stick-base {
-  position: relative;
-  width: 122px;
-  height: 122px;
-  border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, 0.24);
-  background: radial-gradient(
-    circle at center,
-    rgba(255, 255, 255, 0.05) 0%,
-    rgba(16, 18, 24, 0.52) 70%
-  );
-  box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.45), 0 8px 24px rgba(0, 0, 0, 0.4);
+/* Invisible outer touch halo so thumbs never miss or slip off */
+.cr-vc-stick-hit {
+  padding: 20px;
   display: flex;
   align-items: center;
   justify-content: center;
+  border-radius: 50%;
 }
 
-.cr-vc-stick-nub {
-  width: 52px;
-  height: 52px;
+.cr-vc-stick-base {
+  position: relative;
+  width: 112px;
+  height: 112px;
   border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, 0.5);
-  background: radial-gradient(
-    circle at 35% 30%,
-    rgba(235, 240, 248, 0.78),
-    rgba(38, 42, 52, 0.88)
-  );
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.65);
+  border: 2px solid rgba(255, 255, 255, 0.38);
+  background: rgba(0, 0, 0, 0.24);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: rgba(12, 16, 22, 0.75);
-  font-size: 11px;
-  font-weight: 800;
-  will-change: transform;
   pointer-events: none;
 }
 
+.cr-vc-stick-nub {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.65);
+  background: rgba(255, 255, 255, 0.22);
+  will-change: transform;
+  pointer-events: none;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+
 .cr-vc-stick-base.active {
-  border-color: rgba(0, 184, 212, 0.85);
-  box-shadow: inset 0 0 22px rgba(0, 184, 212, 0.22),
-    0 0 20px rgba(0, 184, 212, 0.35);
+  border-color: rgba(255, 255, 255, 0.78);
 }
 
 .cr-vc-stick-base.active .cr-vc-stick-nub {
-  background: radial-gradient(circle at 35% 30%, #c8f7ff, #00b8d4);
+  background: rgba(255, 255, 255, 0.55);
   border-color: #ffffff;
 }
 
-/* L3 / R3 */
+/* LS / RS (L3 / R3) */
 .cr-vc-mini {
-  width: 44px;
+  width: 42px;
   height: 24px;
   border-radius: 9999px;
-  border: 1.25px solid rgba(255, 255, 255, 0.25);
-  background: rgba(20, 22, 28, 0.55);
-  color: #e2e8f0;
+  border: 1.5px solid rgba(255, 255, 255, 0.36);
+  background: rgba(0, 0, 0, 0.28);
+  color: rgba(255, 255, 255, 0.9);
   font-size: 10px;
   font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: background 0.06s, color 0.06s;
 }
 
 .cr-vc-mini.pressed {
-  background: #00b8d4;
-  color: #041318;
-  border-color: #8ee8f5;
+  background: rgba(255, 255, 255, 0.55);
+  color: #0b0d12;
+  border-color: #ffffff;
 }
 
-/* Unified 8-Way DualSense D-Pad */
+/* ===================================================================== */
+/* UNIFIED 8-WAY D-PAD                                                   */
+/* ===================================================================== */
 .cr-vc-dpad {
-  bottom: max(22px, env(safe-area-inset-bottom));
+  bottom: max(28px, calc(env(safe-area-inset-bottom) + 18px));
   left: max(164px, calc(env(safe-area-inset-left) + 156px));
   display: grid;
   grid-template-columns: repeat(3, 36px);
@@ -302,34 +287,34 @@ body.stream #input {
 
 .cr-vc-dpad-hub {
   border-radius: 6px;
-  background: rgba(20, 22, 28, 0.35);
+  background: rgba(0, 0, 0, 0.16);
 }
 
 .cr-vc-dpad-btn {
-  border-radius: 9px;
-  border: 1.5px solid rgba(255, 255, 255, 0.24);
-  background: rgba(20, 22, 28, 0.56);
-  color: #f1f5f9;
+  border-radius: 10px;
+  border: 1.5px solid rgba(255, 255, 255, 0.38);
+  background: rgba(0, 0, 0, 0.28);
+  color: rgba(255, 255, 255, 0.92);
   display: flex;
   align-items: center;
   justify-content: center;
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
   pointer-events: none;
-  transition: transform 0.05s, background 0.05s, border-color 0.05s;
+  transition: transform 0.04s, background 0.04s;
 }
 
 .cr-vc-dpad-btn.pressed {
   transform: scale(0.92);
-  background: rgba(0, 184, 212, 0.85);
-  border-color: #8ee8f5;
-  color: #041318;
+  background: rgba(255, 255, 255, 0.5);
+  border-color: #ffffff;
+  color: #0b0d12;
 }
 
-/* PlayStation Face Buttons (△ ○ ✕ □) */
+/* ===================================================================== */
+/* FACE BUTTONS — Classic Moonlight Circles (A/B/X/Y default)            */
+/* ===================================================================== */
 .cr-vc-abxy {
-  bottom: max(24px, env(safe-area-inset-bottom));
-  right: max(22px, env(safe-area-inset-right));
+  bottom: max(24px, calc(env(safe-area-inset-bottom) + 14px));
+  right: max(18px, env(safe-area-inset-right));
   display: grid;
   grid-template-columns: repeat(3, 46px);
   grid-template-rows: repeat(3, 46px);
@@ -340,118 +325,105 @@ body.stream #input {
 
 .cr-vc-face {
   border-radius: 50%;
-  border: 1.8px solid rgba(255, 255, 255, 0.32);
-  background: rgba(20, 22, 28, 0.62);
+  border: 1.8px solid rgba(255, 255, 255, 0.44);
+  background: rgba(0, 0, 0, 0.3);
+  color: rgba(255, 255, 255, 0.95);
+  font-size: 16px;
+  font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
-  transition: transform 0.05s, background 0.05s, border-color 0.05s, box-shadow 0.05s;
+  transition: transform 0.04s, background 0.04s, border-color 0.04s;
 }
 
-.cr-vc-face-tri {
-  color: #34d399;
-  border-color: rgba(52, 211, 153, 0.55);
-}
-.cr-vc-face-cir {
-  color: #fb7185;
-  border-color: rgba(251, 113, 133, 0.55);
-}
-.cr-vc-face-x {
-  color: #60a5fa;
-  border-color: rgba(96, 165, 250, 0.55);
-}
-.cr-vc-face-sq {
-  color: #c084fc;
-  border-color: rgba(192, 132, 252, 0.55);
+.cr-vc-face.pressed {
+  transform: scale(0.91);
+  background: rgba(255, 255, 255, 0.52);
+  border-color: #ffffff;
+  color: #0b0d12;
 }
 
-.cr-vc-face-tri.pressed {
-  background: #34d399;
-  color: #022c22;
-  border-color: #d1fae5;
-  transform: scale(0.9);
+/* ===================================================================== */
+/* OPTIONAL DUALSENSE ACCENT THEME ([data-style="dualsense"])            */
+/* ===================================================================== */
+#cr-vc-overlay[data-style="dualsense"] .cr-vc-shoulder.trigger {
+  border-color: rgba(142, 232, 245, 0.55);
 }
-.cr-vc-face-cir.pressed {
-  background: #fb7185;
-  color: #4c0519;
-  border-color: #ffe4e6;
-  transform: scale(0.9);
+#cr-vc-overlay[data-style="dualsense"] .cr-vc-shoulder.pressed,
+#cr-vc-overlay[data-style="dualsense"] .cr-vc-dpad-btn.pressed,
+#cr-vc-overlay[data-style="dualsense"] .cr-vc-mini.pressed {
+  background: rgba(0, 184, 212, 0.85);
+  border-color: #8ee8f5;
+  color: #041318;
 }
-.cr-vc-face-x.pressed {
-  background: #60a5fa;
-  color: #082f49;
-  border-color: #dbeafe;
-  transform: scale(0.9);
+#cr-vc-overlay[data-style="dualsense"] .cr-vc-stick-base.active {
+  border-color: rgba(0, 184, 212, 0.85);
 }
-.cr-vc-face-sq.pressed {
-  background: #c084fc;
-  color: #2e1065;
-  border-color: #f3e8ff;
-  transform: scale(0.9);
+#cr-vc-overlay[data-style="dualsense"] .cr-vc-stick-base.active .cr-vc-stick-nub {
+  background: rgba(0, 184, 212, 0.72);
+  border-color: #ffffff;
 }
+#cr-vc-overlay[data-style="dualsense"] .cr-vc-meta-ps {
+  border-color: rgba(0, 184, 212, 0.55);
+  color: #8ee8f5;
+}
+#cr-vc-overlay[data-style="dualsense"] .cr-vc-face-tri { color: #34d399; border-color: rgba(52, 211, 153, 0.6); }
+#cr-vc-overlay[data-style="dualsense"] .cr-vc-face-cir { color: #fb7185; border-color: rgba(251, 113, 133, 0.6); }
+#cr-vc-overlay[data-style="dualsense"] .cr-vc-face-x   { color: #60a5fa; border-color: rgba(96, 165, 250, 0.6); }
+#cr-vc-overlay[data-style="dualsense"] .cr-vc-face-sq  { color: #c084fc; border-color: rgba(192, 132, 252, 0.6); }
+#cr-vc-overlay[data-style="dualsense"] .cr-vc-face-tri.pressed { background: #34d399; color: #022c22; border-color: #d1fae5; }
+#cr-vc-overlay[data-style="dualsense"] .cr-vc-face-cir.pressed { background: #fb7185; color: #4c0519; border-color: #ffe4e6; }
+#cr-vc-overlay[data-style="dualsense"] .cr-vc-face-x.pressed   { background: #60a5fa; color: #082f49; border-color: #dbeafe; }
+#cr-vc-overlay[data-style="dualsense"] .cr-vc-face-sq.pressed  { background: #c084fc; color: #2e1065; border-color: #f3e8ff; }
 
 /* Compact mobile landscape tuning */
 @media (max-height: 460px) and (orientation: landscape) {
-  .cr-vc-stick-base {
-    width: 106px;
-    height: 106px;
-  }
-  .cr-vc-stick-nub {
-    width: 46px;
-    height: 46px;
-  }
+  .cr-vc-stick-hit { padding: 14px; }
+  .cr-vc-stick-base { width: 98px; height: 98px; }
+  .cr-vc-stick-nub { width: 42px; height: 42px; }
   .cr-vc-dpad {
+    bottom: max(22px, calc(env(safe-area-inset-bottom) + 14px));
     left: max(142px, calc(env(safe-area-inset-left) + 136px));
     grid-template-columns: repeat(3, 32px);
     grid-template-rows: repeat(3, 32px);
   }
   .cr-vc-stick-wrap-right {
-    right: max(152px, calc(env(safe-area-inset-right) + 144px));
+    right: max(140px, calc(env(safe-area-inset-right) + 134px));
   }
   .cr-vc-abxy {
+    bottom: max(18px, calc(env(safe-area-inset-bottom) + 10px));
     grid-template-columns: repeat(3, 40px);
     grid-template-rows: repeat(3, 40px);
   }
   .cr-vc-shoulder {
-    width: 70px;
+    min-width: 58px;
     height: 32px;
-    font-size: 11px;
-  }
-  .cr-vc-shoulder.trigger {
-    height: 36px;
-  }
-  .cr-vc-shoulders-right {
-    top: max(50px, calc(env(safe-area-inset-top) + 44px));
+    font-size: 12px;
   }
 }
 
 /* Portrait phone layout */
 @media (max-width: 640px) and (orientation: portrait) {
-  .cr-vc-stick-base {
-    width: 96px;
-    height: 96px;
-  }
-  .cr-vc-stick-nub {
-    width: 42px;
-    height: 42px;
-  }
+  .cr-vc-stick-hit { padding: 12px; }
+  .cr-vc-stick-base { width: 92px; height: 92px; }
+  .cr-vc-stick-nub { width: 40px; height: 40px; }
   .cr-vc-dpad {
-    bottom: max(136px, calc(env(safe-area-inset-bottom) + 128px));
+    bottom: max(144px, calc(env(safe-area-inset-bottom) + 136px));
     left: max(16px, env(safe-area-inset-left));
     grid-template-columns: repeat(3, 30px);
     grid-template-rows: repeat(3, 30px);
   }
   .cr-vc-abxy {
-    bottom: max(132px, calc(env(safe-area-inset-bottom) + 124px));
+    bottom: max(140px, calc(env(safe-area-inset-bottom) + 132px));
     right: max(14px, env(safe-area-inset-right));
     grid-template-columns: repeat(3, 38px);
     grid-template-rows: repeat(3, 38px);
   }
   .cr-vc-stick-wrap-right {
-    bottom: max(22px, env(safe-area-inset-bottom));
-    right: max(18px, env(safe-area-inset-right));
+    bottom: max(12px, env(safe-area-inset-bottom));
+    right: max(10px, env(safe-area-inset-right));
+  }
+  .cr-vc-shoulders-right {
+    right: max(54px, calc(env(safe-area-inset-right) + 50px));
   }
 }
