@@ -5,14 +5,23 @@
  */
 
 html.stream,
-body.stream,
+body.stream {
+  touch-action: none !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  -webkit-touch-callout: none !important;
+  overscroll-behavior: none !important;
+  background: #090b0f;
+}
+
+/* CRITICAL: #input sits ON TOP of #root (<video>/<canvas>) — must stay transparent! */
 body.stream #input {
   touch-action: none !important;
   user-select: none !important;
   -webkit-user-select: none !important;
   -webkit-touch-callout: none !important;
   overscroll-behavior: none !important;
-  background: #090b0f !important;
+  background: transparent !important;
 }
 
 #cr-vc-toggle-bar {
