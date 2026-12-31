@@ -317,16 +317,24 @@ export function CustomerDashboardClient() {
             </div>
 
             <div className="mt-5 flex flex-wrap gap-2.5">
-              {live.stream_url && (
+              {live.session_token ? (
+                <Link
+                  href={`/session/${live.session_token}`}
+                  className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#00b8d4] px-5 text-sm font-bold text-[#061418] hover:brightness-110"
+                >
+                  <Maximize2 className="h-4 w-4" />
+                  Play Now (Fullscreen)
+                </Link>
+              ) : live.stream_url ? (
                 <button
                   type="button"
                   onClick={() => setShowStream(true)}
-                  className="inline-flex h-11 items-center gap-2 rounded-xl bg-emerald-400 px-5 text-sm font-bold text-slate-950 hover:brightness-110"
+                  className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#00b8d4] px-5 text-sm font-bold text-[#061418] hover:brightness-110"
                 >
                   <Maximize2 className="h-4 w-4" />
                   Fullscreen Gaming
                 </button>
-              )}
+              ) : null}
               <button
                 type="button"
                 onClick={() => handleDisconnect(live.id)}

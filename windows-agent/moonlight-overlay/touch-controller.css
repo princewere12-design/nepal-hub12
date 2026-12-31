@@ -1,0 +1,457 @@
+/* CloudRig PS5 DualSense-Inspired Touch Controller Overlay (v2.0) */
+
+html.stream,
+body.stream,
+body.stream #input {
+  touch-action: none !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  -webkit-touch-callout: none !important;
+  overscroll-behavior: none !important;
+  background: #090b0f !important;
+}
+
+#cr-vc-toggle-bar {
+  position: fixed;
+  top: max(10px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  z-index: 99999;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+.cr-vc-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(18, 20, 26, 0.8);
+  color: #e2e8f0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+  cursor: pointer;
+}
+
+.cr-vc-pill-btn.active {
+  border-color: rgba(0, 184, 212, 0.65);
+  background: rgba(0, 184, 212, 0.2);
+  color: #8ee8f5;
+}
+
+#cr-vc-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 99990;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+  overflow: hidden;
+  --cr-vc-opacity: 0.72;
+  --cr-vc-scale: 1;
+  opacity: var(--cr-vc-opacity);
+  transition: opacity 0.2s ease;
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+#cr-vc-overlay.cr-vc-hidden {
+  display: none !important;
+}
+
+.cr-vc-zone {
+  position: fixed;
+  pointer-events: none;
+  touch-action: none;
+}
+
+.cr-vc-interactive {
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cr-ps-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56%;
+  height: 56%;
+  pointer-events: none;
+}
+
+.cr-ps-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* Shoulders: L2/L1, R2/R1 */
+.cr-vc-shoulders-left {
+  top: max(18px, calc(env(safe-area-inset-top) + 12px));
+  left: max(18px, env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transform-origin: top left;
+  transform: scale(var(--cr-vc-scale));
+}
+
+.cr-vc-shoulders-right {
+  top: max(54px, calc(env(safe-area-inset-top) + 46px));
+  right: max(18px, env(safe-area-inset-right));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transform-origin: top right;
+  transform: scale(var(--cr-vc-scale));
+}
+
+.cr-vc-shoulder {
+  width: 80px;
+  height: 36px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(255, 255, 255, 0.26);
+  background: rgba(20, 22, 28, 0.56);
+  color: #f4f6fa;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+  transition: transform 0.06s, background 0.06s, border-color 0.06s, box-shadow 0.06s;
+}
+
+.cr-vc-shoulder.trigger {
+  height: 42px;
+  border-radius: 18px 18px 10px 10px;
+  border-color: rgba(142, 232, 245, 0.42);
+}
+
+.cr-vc-shoulder.pressed {
+  transform: scale(0.93);
+  background: rgba(0, 184, 212, 0.85);
+  border-color: #8ee8f5;
+  color: #041318;
+  box-shadow: 0 0 18px rgba(0, 184, 212, 0.55);
+}
+
+/* Center Menu: Create / PS / Options */
+.cr-vc-center {
+  bottom: max(14px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%) scale(var(--cr-vc-scale));
+  transform-origin: bottom center;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cr-vc-meta {
+  min-width: 52px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 9999px;
+  border: 1.25px solid rgba(255, 255, 255, 0.24);
+  background: rgba(20, 22, 28, 0.56);
+  color: #e2e8f0;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: transform 0.06s, background 0.06s;
+}
+
+.cr-vc-meta-ps {
+  min-width: 38px;
+  border-color: rgba(0, 184, 212, 0.45);
+  color: #8ee8f5;
+}
+
+.cr-vc-meta.pressed {
+  transform: scale(0.92);
+  background: #ffffff;
+  color: #111318;
+}
+
+/* Analog Joysticks */
+.cr-vc-stick-wrap-left {
+  bottom: max(22px, env(safe-area-inset-bottom));
+  left: max(24px, env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  transform-origin: bottom left;
+  transform: scale(var(--cr-vc-scale));
+}
+
+.cr-vc-stick-wrap-right {
+  bottom: max(18px, env(safe-area-inset-bottom));
+  right: max(164px, calc(env(safe-area-inset-right) + 156px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  transform-origin: bottom center;
+  transform: scale(var(--cr-vc-scale));
+}
+
+.cr-vc-stick-base {
+  position: relative;
+  width: 122px;
+  height: 122px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.24);
+  background: radial-gradient(
+    circle at center,
+    rgba(255, 255, 255, 0.05) 0%,
+    rgba(16, 18, 24, 0.52) 70%
+  );
+  box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.45), 0 8px 24px rgba(0, 0, 0, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cr-vc-stick-nub {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.5);
+  background: radial-gradient(
+    circle at 35% 30%,
+    rgba(235, 240, 248, 0.78),
+    rgba(38, 42, 52, 0.88)
+  );
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(12, 16, 22, 0.75);
+  font-size: 11px;
+  font-weight: 800;
+  will-change: transform;
+  pointer-events: none;
+}
+
+.cr-vc-stick-base.active {
+  border-color: rgba(0, 184, 212, 0.85);
+  box-shadow: inset 0 0 22px rgba(0, 184, 212, 0.22),
+    0 0 20px rgba(0, 184, 212, 0.35);
+}
+
+.cr-vc-stick-base.active .cr-vc-stick-nub {
+  background: radial-gradient(circle at 35% 30%, #c8f7ff, #00b8d4);
+  border-color: #ffffff;
+}
+
+/* L3 / R3 */
+.cr-vc-mini {
+  width: 44px;
+  height: 24px;
+  border-radius: 9999px;
+  border: 1.25px solid rgba(255, 255, 255, 0.25);
+  background: rgba(20, 22, 28, 0.55);
+  color: #e2e8f0;
+  font-size: 10px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.06s, color 0.06s;
+}
+
+.cr-vc-mini.pressed {
+  background: #00b8d4;
+  color: #041318;
+  border-color: #8ee8f5;
+}
+
+/* Unified 8-Way DualSense D-Pad */
+.cr-vc-dpad {
+  bottom: max(22px, env(safe-area-inset-bottom));
+  left: max(164px, calc(env(safe-area-inset-left) + 156px));
+  display: grid;
+  grid-template-columns: repeat(3, 36px);
+  grid-template-rows: repeat(3, 36px);
+  gap: 2px;
+  transform-origin: bottom left;
+  transform: scale(var(--cr-vc-scale));
+}
+
+.cr-vc-dpad-hub {
+  border-radius: 6px;
+  background: rgba(20, 22, 28, 0.35);
+}
+
+.cr-vc-dpad-btn {
+  border-radius: 9px;
+  border: 1.5px solid rgba(255, 255, 255, 0.24);
+  background: rgba(20, 22, 28, 0.56);
+  color: #f1f5f9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  pointer-events: none;
+  transition: transform 0.05s, background 0.05s, border-color 0.05s;
+}
+
+.cr-vc-dpad-btn.pressed {
+  transform: scale(0.92);
+  background: rgba(0, 184, 212, 0.85);
+  border-color: #8ee8f5;
+  color: #041318;
+}
+
+/* PlayStation Face Buttons (△ ○ ✕ □) */
+.cr-vc-abxy {
+  bottom: max(24px, env(safe-area-inset-bottom));
+  right: max(22px, env(safe-area-inset-right));
+  display: grid;
+  grid-template-columns: repeat(3, 46px);
+  grid-template-rows: repeat(3, 46px);
+  gap: 3px;
+  transform-origin: bottom right;
+  transform: scale(var(--cr-vc-scale));
+}
+
+.cr-vc-face {
+  border-radius: 50%;
+  border: 1.8px solid rgba(255, 255, 255, 0.32);
+  background: rgba(20, 22, 28, 0.62);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+  transition: transform 0.05s, background 0.05s, border-color 0.05s, box-shadow 0.05s;
+}
+
+.cr-vc-face-tri {
+  color: #34d399;
+  border-color: rgba(52, 211, 153, 0.55);
+}
+.cr-vc-face-cir {
+  color: #fb7185;
+  border-color: rgba(251, 113, 133, 0.55);
+}
+.cr-vc-face-x {
+  color: #60a5fa;
+  border-color: rgba(96, 165, 250, 0.55);
+}
+.cr-vc-face-sq {
+  color: #c084fc;
+  border-color: rgba(192, 132, 252, 0.55);
+}
+
+.cr-vc-face-tri.pressed {
+  background: #34d399;
+  color: #022c22;
+  border-color: #d1fae5;
+  transform: scale(0.9);
+}
+.cr-vc-face-cir.pressed {
+  background: #fb7185;
+  color: #4c0519;
+  border-color: #ffe4e6;
+  transform: scale(0.9);
+}
+.cr-vc-face-x.pressed {
+  background: #60a5fa;
+  color: #082f49;
+  border-color: #dbeafe;
+  transform: scale(0.9);
+}
+.cr-vc-face-sq.pressed {
+  background: #c084fc;
+  color: #2e1065;
+  border-color: #f3e8ff;
+  transform: scale(0.9);
+}
+
+/* Compact mobile landscape tuning */
+@media (max-height: 460px) and (orientation: landscape) {
+  .cr-vc-stick-base {
+    width: 106px;
+    height: 106px;
+  }
+  .cr-vc-stick-nub {
+    width: 46px;
+    height: 46px;
+  }
+  .cr-vc-dpad {
+    left: max(142px, calc(env(safe-area-inset-left) + 136px));
+    grid-template-columns: repeat(3, 32px);
+    grid-template-rows: repeat(3, 32px);
+  }
+  .cr-vc-stick-wrap-right {
+    right: max(152px, calc(env(safe-area-inset-right) + 144px));
+  }
+  .cr-vc-abxy {
+    grid-template-columns: repeat(3, 40px);
+    grid-template-rows: repeat(3, 40px);
+  }
+  .cr-vc-shoulder {
+    width: 70px;
+    height: 32px;
+    font-size: 11px;
+  }
+  .cr-vc-shoulder.trigger {
+    height: 36px;
+  }
+  .cr-vc-shoulders-right {
+    top: max(50px, calc(env(safe-area-inset-top) + 44px));
+  }
+}
+
+/* Portrait phone layout */
+@media (max-width: 640px) and (orientation: portrait) {
+  .cr-vc-stick-base {
+    width: 96px;
+    height: 96px;
+  }
+  .cr-vc-stick-nub {
+    width: 42px;
+    height: 42px;
+  }
+  .cr-vc-dpad {
+    bottom: max(136px, calc(env(safe-area-inset-bottom) + 128px));
+    left: max(16px, env(safe-area-inset-left));
+    grid-template-columns: repeat(3, 30px);
+    grid-template-rows: repeat(3, 30px);
+  }
+  .cr-vc-abxy {
+    bottom: max(132px, calc(env(safe-area-inset-bottom) + 124px));
+    right: max(14px, env(safe-area-inset-right));
+    grid-template-columns: repeat(3, 38px);
+    grid-template-rows: repeat(3, 38px);
+  }
+  .cr-vc-stick-wrap-right {
+    bottom: max(22px, env(safe-area-inset-bottom));
+    right: max(18px, env(safe-area-inset-right));
+  }
+}

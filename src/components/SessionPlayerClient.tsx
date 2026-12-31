@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   ArrowLeft,
   Check,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Copy,
   ExternalLink,
@@ -18,13 +19,20 @@ import {
   Maximize2,
   Minimize2,
   RefreshCw,
+  RotateCcw,
   RotateCw,
   ShieldCheck,
+  SlidersHorizontal,
+  Smartphone,
   Timer,
+  Vibrate,
+  Wifi,
   WifiOff,
+  X,
   XCircle,
 } from "lucide-react";
 import {
+  formatCountdown,
   formatCountdownMMSS,
   formatDurationLabel,
   formatNpr,
@@ -41,35 +49,214 @@ interface WakeLockSentinelLike {
 }
 
 type StreamState = "idle" | "checking" | "ready" | "error";
+type ControllerMode = "auto" | "touch" | "physical" | "kbm";
+type ButtonMapping = "standard" | "swap_xo" | "swap_triggers" | "swap_sticks";
+type QualityPreset = "low_latency" | "balanced" | "hd";
+
+interface ControllerSettings {
+  mode: ControllerMode;
+  scale: number;
+  opacity: number;
+  sensitivity: number;
+  deadzone: number;
+  vibration: boolean;
+  mapping: ButtonMapping;
+}
+
+const DEFAULT_CTRL_SETTINGS: ControllerSettings = {
+  mode: "auto",
+  scale: 1.0,
+  opacity: 0.72,
+  sensitivity: 1.0,
+  deadzone: 0.08,
+  vibration: true,
+  mapping: "standard",
+};
+
+const CTRL_STORAGE_KEY = "cr_ps5_player_settings_v2";
+const QUALITY_STORAGE_KEY = "cr_stream_quality_v2";
+
+function loadSavedControllerSettings(): ControllerSettings {
+  if (typeof window === "undefined") return DEFAULT_CTRL_SETTINGS;
+  try {
+    const raw = window.localStorage.getItem(CTRL_STORAGE_KEY);
+    if (raw) {
+      return { ...DEFAULT_CTRL_SETTINGS, ...(JSON.parse(raw) as Partial<ControllerSettings>) };
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return DEFAULT_CTRL_SETTINGS;
+}
+
+function loadSavedQuality(): QualityPreset {
+  if (typeof window === "undefined") return "balanced";
+  try {
+    const raw = window.localStorage.getItem(QUALITY_STORAGE_KEY);
+    if (raw === "low_latency" || raw === "balanced" || raw === "hd") return raw;
+  } catch {
+    // ignore storage errors
+  }
+  return "balanced";
+}
 
 export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
+  const router = useRouter();
   const containerRef = useRef<HTMLDivElement>(null);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
   const wakeLockRef = useRef<WakeLockSentinelLike | null>(null);
   const sessionRef = useRef<PublicSessionResponse | null>(null);
+  const elapsedStartedRef = useRef(false);
 
   const [session, setSession] = useState<PublicSessionResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [remainingSeconds, setRemainingSeconds] = useState<number>(0);
 
-  // Stream health & iframe lifecycle (prevents blank white screen!)
+  // Elapsed gameplay timer (auto-starts when live stream connects, NEVER resets on overlay toggle)
+  const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
+
+  // Stream health & iframe lifecycle
   const [streamState, setStreamState] = useState<StreamState>("idle");
   const [streamError, setStreamError] = useState<string | null>(null);
   const [frameBlocked, setFrameBlocked] = useState(false);
   const [iframeLoaded, setIframeLoaded] = useState(false);
   const [iframeTimedOut, setIframeTimedOut] = useState(false);
   const [iframeKey, setIframeKey] = useState(0);
+  const [pingMs, setPingMs] = useState<number | null>(null);
 
-  // HUD state for active stream
-  const [hudExpanded, setHudExpanded] = useState(true);
+  // Single floating arrow & slide-over overlay state
+  const [overlayOpen, setOverlayOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [fullscreenNote, setFullscreenNote] = useState<string | null>(null);
   const [confirmExitOpen, setConfirmExitOpen] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
 
+  // Mobile portrait / landscape detection
+  const [isTouchDevice, setIsTouchDevice] = useState(false);
+  const [isPortrait, setIsPortrait] = useState(false);
+  const [allowPortraitOverride, setAllowPortraitOverride] = useState(false);
+
+  // PS5 Controller settings synced live to iframe via postMessage
+  const [ctrlSettings, setCtrlSettings] = useState<ControllerSettings>(DEFAULT_CTRL_SETTINGS);
+  const [qualityPreset, setQualityPreset] = useState<QualityPreset>("balanced");
+  const [physicalPadConnected, setPhysicalPadConnected] = useState(false);
+  const [physicalPadName, setPhysicalPadName] = useState<string | null>(null);
+  const [virtualPadActive, setVirtualPadActive] = useState(false);
+  const [activeTab, setActiveTab] = useState<"controller" | "stream">("controller");
+
   useEffect(() => {
     sessionRef.current = session;
   }, [session]);
+
+  useEffect(() => {
+    setCtrlSettings(loadSavedControllerSettings());
+    setQualityPreset(loadSavedQuality());
+    const touch =
+      "ontouchstart" in window ||
+      navigator.maxTouchPoints > 0 ||
+      window.matchMedia("(pointer: coarse)").matches;
+    setIsTouchDevice(touch);
+  }, []);
+
+  // Track orientation dynamically
+  useEffect(() => {
+    const updateOrientation = () => {
+      const portrait = window.matchMedia("(orientation: portrait)").matches;
+      setIsPortrait(portrait);
+    };
+    updateOrientation();
+    window.addEventListener("resize", updateOrientation);
+    window.addEventListener("orientationchange", updateOrientation);
+    return () => {
+      window.removeEventListener("resize", updateOrientation);
+      window.removeEventListener("orientationchange", updateOrientation);
+    };
+  }, []);
+
+  // Post message helper to embedded moonlight-web PS5 touch controller
+  const postToStream = useCallback((payload: Record<string, unknown>) => {
+    try {
+      const win = iframeRef.current?.contentWindow;
+      if (win) win.postMessage(payload, "*");
+    } catch {
+      // ignore cross-origin transient failures
+    }
+  }, []);
+
+  // Receive telemetry from embedded touch-controller.js
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      const d = event.data as
+        | {
+            type?: string;
+            virtualActive?: boolean;
+            physicalConnected?: boolean;
+            physicalGamepadName?: string | null;
+          }
+        | undefined;
+      if (!d || typeof d !== "object") return;
+      if (d.type === "cloudrig:status") {
+        setVirtualPadActive(Boolean(d.virtualActive));
+        setPhysicalPadConnected(Boolean(d.physicalConnected));
+        setPhysicalPadName(d.physicalGamepadName ?? null);
+      }
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  }, []);
+
+  // Also watch physical controllers on parent window for instant status updates
+  useEffect(() => {
+    const scan = () => {
+      try {
+        const pads = navigator.getGamepads?.() ?? [];
+        const real = Array.from(pads).find(
+          (g) => g && g.connected && !g.id.includes("CloudRig")
+        );
+        setPhysicalPadConnected(Boolean(real));
+        setPhysicalPadName(real?.id ?? null);
+      } catch {
+        // ignore
+      }
+    };
+    scan();
+    window.addEventListener("gamepadconnected", scan);
+    window.addEventListener("gamepaddisconnected", scan);
+    return () => {
+      window.removeEventListener("gamepadconnected", scan);
+      window.removeEventListener("gamepaddisconnected", scan);
+    };
+  }, []);
+
+  const updateCtrlSettings = useCallback(
+    (patch: Partial<ControllerSettings>) => {
+      setCtrlSettings((prev) => {
+        const next = { ...prev, ...patch };
+        try {
+          window.localStorage.setItem(CTRL_STORAGE_KEY, JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+        postToStream({ type: "cloudrig:settings", settings: next });
+        return next;
+      });
+    },
+    [postToStream]
+  );
+
+  const applyQualityPreset = useCallback(
+    (preset: QualityPreset) => {
+      setQualityPreset(preset);
+      try {
+        window.localStorage.setItem(QUALITY_STORAGE_KEY, preset);
+      } catch {
+        // ignore
+      }
+      postToStream({ type: "cloudrig:quality", preset });
+    },
+    [postToStream]
+  );
 
   const fetchSession = useCallback(async () => {
     try {
@@ -92,7 +279,6 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
       const data = (await res.json()) as PublicSessionResponse;
       setError(null);
 
-      // Compute fresh remaining seconds from server clock difference
       const serverNow = Date.parse(data.server_time);
       const clientNow = Date.now();
       const clockSkewMs = Number.isNaN(serverNow) ? 0 : serverNow - clientNow;
@@ -132,7 +318,20 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
     }
   }, [token]);
 
+  const measurePing = useCallback(async () => {
+    try {
+      const t0 = performance.now();
+      const res = await fetch(`/api/status?p=${Date.now()}`, { cache: "no-store" });
+      if (res.ok) {
+        setPingMs(Math.round(performance.now() - t0));
+      }
+    } catch {
+      setPingMs(null);
+    }
+  }, []);
+
   const checkStreamHealth = useCallback(async () => {
+    postToStream({ type: "cloudrig:reset" });
     setStreamState("checking");
     setStreamError(null);
     setFrameBlocked(false);
@@ -154,22 +353,21 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
         setStreamState("error");
         setFrameBlocked(probe.frame_blocked);
         setStreamError(
-          probe.reason ||
-            "The host PC's stream server is unreachable right now."
+          probe.reason || "The host console stream is unreachable right now."
         );
         return;
       }
       setIframeKey((k) => k + 1);
       setStreamState("ready");
+      void measurePing();
     } catch {
       setStreamState("error");
       setStreamError(
         "Unable to verify stream availability. Check your connection and retry."
       );
     }
-  }, [token]);
+  }, [token, postToStream, measurePing]);
 
-  // Initial fetch
   useEffect(() => {
     void fetchSession();
   }, [fetchSession]);
@@ -178,21 +376,17 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
   useEffect(() => {
     if (!session) return;
     if (session.status !== "pending" && session.status !== "active") return;
-
-    const pollId = window.setInterval(() => {
-      void fetchSession();
-    }, 3000);
-
+    const pollId = window.setInterval(() => void fetchSession(), 3000);
     return () => window.clearInterval(pollId);
   }, [session?.status, fetchSession]);
 
-  // Local 1-second countdown tick when active
+  // Local 1-second remaining countdown tick
   useEffect(() => {
     if (session?.status !== "active") return;
-
     const tickId = window.setInterval(() => {
       setRemainingSeconds((prev) => {
         if (prev <= 1) {
+          postToStream({ type: "cloudrig:reset" });
           setSession((current) =>
             current
               ? {
@@ -208,11 +402,10 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
         return prev - 1;
       });
     }, 1000);
-
     return () => window.clearInterval(tickId);
-  }, [session?.status]);
+  }, [session?.status, postToStream]);
 
-  // Trigger stream reachability probe whenever entering active stream URL
+  // Trigger stream probe whenever entering active stream URL
   const activeStreamUrl =
     session?.status === "active" && remainingSeconds > 0
       ? session.stream_url
@@ -222,35 +415,79 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
     if (activeStreamUrl) {
       void checkStreamHealth();
     } else {
+      postToStream({ type: "cloudrig:reset" });
       setStreamState("idle");
       setStreamError(null);
       setIframeLoaded(false);
       setIframeTimedOut(false);
+      elapsedStartedRef.current = false;
     }
-  }, [activeStreamUrl, checkStreamHealth]);
+  }, [activeStreamUrl, checkStreamHealth, postToStream]);
 
-  // Timeout guard in case iframe stays blank even after probe succeeded
+  // Timeout guard if iframe stays blank
   useEffect(() => {
     if (streamState !== "ready" || iframeLoaded) return;
-    const t = window.setTimeout(() => {
-      setIframeTimedOut(true);
-    }, 14000);
+    const t = window.setTimeout(() => setIframeTimedOut(true), 15000);
     return () => window.clearTimeout(t);
   }, [streamState, iframeLoaded, iframeKey]);
 
-  // Auto-collapse HUD after 6 seconds on active stream
+  // Push initial settings & request status once iframe loads (not on every slider drag)
+  const ctrlSettingsRef = useRef(ctrlSettings);
+  const qualityPresetRef = useRef(qualityPreset);
   useEffect(() => {
-    if (streamState !== "ready" || !iframeLoaded) return;
-    const timer = window.setTimeout(() => setHudExpanded(false), 6000);
-    return () => window.clearTimeout(timer);
-  }, [streamState, iframeLoaded]);
+    ctrlSettingsRef.current = ctrlSettings;
+  }, [ctrlSettings]);
+  useEffect(() => {
+    qualityPresetRef.current = qualityPreset;
+  }, [qualityPreset]);
 
-  // Keep screen awake during active gameplay
+  useEffect(() => {
+    if (!iframeLoaded) return;
+    const t1 = window.setTimeout(() => {
+      postToStream({ type: "cloudrig:settings", settings: ctrlSettingsRef.current });
+      postToStream({ type: "cloudrig:quality", preset: qualityPresetRef.current });
+      postToStream({ type: "cloudrig:ping" });
+    }, 600);
+    const t2 = window.setTimeout(() => {
+      postToStream({ type: "cloudrig:ping" });
+    }, 2000);
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+    };
+  }, [iframeLoaded, postToStream]);
+
   const isPlaying =
     session?.status === "active" &&
     remainingSeconds > 0 &&
     Boolean(session.stream_url);
 
+  // Elapsed session timer: starts automatically once gameplay connects, never resets on overlay toggle
+  useEffect(() => {
+    if (!isPlaying) {
+      elapsedStartedRef.current = false;
+      return;
+    }
+    if (streamState === "ready" && iframeLoaded) {
+      elapsedStartedRef.current = true;
+    }
+    if (!elapsedStartedRef.current) return;
+
+    const id = window.setInterval(() => {
+      setElapsedSeconds((s) => s + 1);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [isPlaying, streamState, iframeLoaded]);
+
+  // Periodic ping refresh while overlay is open
+  useEffect(() => {
+    if (!overlayOpen || !isPlaying) return;
+    void measurePing();
+    const id = window.setInterval(() => void measurePing(), 5000);
+    return () => window.clearInterval(id);
+  }, [overlayOpen, isPlaying, measurePing]);
+
+  // Keep screen awake during active gameplay
   useEffect(() => {
     async function requestWakeLock() {
       try {
@@ -261,17 +498,14 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
           wakeLockRef.current = await nav.wakeLock.request("screen");
         }
       } catch {
-        // Wake lock is best-effort
+        // best-effort
       }
     }
-
-    if (isPlaying) {
-      void requestWakeLock();
-    } else if (wakeLockRef.current) {
+    if (isPlaying) void requestWakeLock();
+    else if (wakeLockRef.current) {
       void wakeLockRef.current.release().catch(() => {});
       wakeLockRef.current = null;
     }
-
     return () => {
       if (wakeLockRef.current) {
         void wakeLockRef.current.release().catch(() => {});
@@ -280,48 +514,102 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
     };
   }, [isPlaying]);
 
-  // Track browser fullscreen state
+  // Track fullscreen state
   useEffect(() => {
-    const handleFsChange = () => {
-      setIsFullscreen(Boolean(document.fullscreenElement));
-    };
+    const handleFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
     document.addEventListener("fullscreenchange", handleFsChange);
     return () => document.removeEventListener("fullscreenchange", handleFsChange);
   }, []);
 
-  const toggleFullscreen = async () => {
+  // Safe input release on page hide / tab switch
+  useEffect(() => {
+    const safeRelease = () => postToStream({ type: "cloudrig:reset" });
+    window.addEventListener("pagehide", safeRelease);
+    window.addEventListener("beforeunload", safeRelease);
+    const onVis = () => {
+      if (document.hidden) safeRelease();
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      safeRelease();
+      window.removeEventListener("pagehide", safeRelease);
+      window.removeEventListener("beforeunload", safeRelease);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, [postToStream]);
+
+  const enterFullscreenLandscape = useCallback(async () => {
     setFullscreenNote(null);
     const el = containerRef.current;
     if (!el) return;
+    try {
+      if (!document.fullscreenElement && typeof el.requestFullscreen === "function") {
+        await el.requestFullscreen();
+      } else if (!el.requestFullscreen) {
+        setFullscreenNote(
+          "On iPhone Safari, tap Share → Add to Home Screen for fullscreen gameplay."
+        );
+      }
+      try {
+        const orientation = screen.orientation as ScreenOrientation & {
+          lock?: (mode: string) => Promise<void>;
+        };
+        if (orientation?.lock) {
+          await orientation.lock("landscape");
+        }
+      } catch {
+        // Orientation lock unsupported on iOS Safari / desktop — portrait prompt covers it
+      }
+    } catch {
+      setFullscreenNote("Rotate your phone sideways for the full landscape view.");
+    }
+  }, []);
 
+  const toggleFullscreen = async () => {
+    setFullscreenNote(null);
+    if (document.fullscreenElement) {
+      await document.exitFullscreen().catch(() => {});
+      return;
+    }
+    await enterFullscreenLandscape();
+  };
+
+  // Best-effort auto fullscreen/landscape when stream finishes connecting
+  useEffect(() => {
+    if (isPlaying && iframeLoaded && isTouchDevice) {
+      try {
+        const orientation = screen.orientation as ScreenOrientation & {
+          lock?: (mode: string) => Promise<void>;
+        };
+        if (orientation?.lock) {
+          void orientation.lock("landscape").catch(() => {});
+        }
+      } catch {
+        // ignore
+      }
+    }
+  }, [isPlaying, iframeLoaded, isTouchDevice]);
+
+  const handleExitGame = useCallback(async () => {
+    // Release every pressed button/stick immediately before unmounting
+    postToStream({ type: "cloudrig:reset" });
     try {
       if (document.fullscreenElement) {
         await document.exitFullscreen();
-        return;
-      }
-      if (typeof el.requestFullscreen === "function") {
-        await el.requestFullscreen();
-        try {
-          const orientation = screen.orientation as ScreenOrientation & {
-            lock?: (mode: string) => Promise<void>;
-          };
-          if (orientation?.lock) {
-            await orientation.lock("landscape");
-          }
-        } catch {
-          // Optional
-        }
-      } else {
-        setFullscreenNote(
-          "On iPhone Safari, tap Share → Add to Home Screen for full screen."
-        );
       }
     } catch {
-      setFullscreenNote(
-        "Rotate your phone sideways for the biggest fullscreen view."
-      );
+      // ignore
     }
-  };
+    try {
+      const orientation = screen.orientation as ScreenOrientation & {
+        unlock?: () => void;
+      };
+      orientation?.unlock?.();
+    } catch {
+      // ignore
+    }
+    router.push("/");
+  }, [postToStream, router]);
 
   const handleCopySessionLink = async () => {
     try {
@@ -329,22 +617,22 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
       setCopiedLink(true);
       window.setTimeout(() => setCopiedLink(false), 2000);
     } catch {
-      // Ignore clipboard failures
+      // ignore
     }
   };
 
   // Loading state
   if (loading) {
     return (
-      <div className="gaming-grid-bg flex min-h-[100dvh] flex-col items-center justify-center px-6 text-center">
-        <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-emerald-400/30 bg-emerald-500/10 text-emerald-300 shadow-[0_0_40px_-10px_rgba(16,185,129,0.5)]">
+      <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#111318] px-6 text-center">
+        <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-[#00b8d4]/30 bg-[#00b8d4]/10 text-[#8ee8f5]">
           <Loader2 className="h-8 w-8 animate-spin" />
         </div>
-        <h1 className="mt-5 font-display text-xl font-bold text-white">
-          Loading Your Session...
+        <h1 className="mt-5 font-display text-xl font-medium text-white">
+          Loading your session...
         </h1>
-        <p className="mt-1.5 text-sm text-slate-400">
-          Connecting securely to CloudRig
+        <p className="mt-1.5 text-sm text-[#a3a3a3]">
+          Connecting securely to CloudRig Nepal
         </p>
       </div>
     );
@@ -353,15 +641,15 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
   // Error / Not Found state
   if (!session) {
     return (
-      <div className="gaming-grid-bg flex min-h-[100dvh] flex-col items-center justify-center px-6 text-center">
-        <div className="glass-card w-full max-w-md rounded-3xl p-7">
+      <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#111318] px-6 text-center">
+        <div className="w-full max-w-md rounded-3xl border border-[#333333] bg-[#1c1c1c] p-7">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-rose-400/30 bg-rose-500/15 text-rose-400">
             <AlertTriangle className="h-7 w-7" />
           </div>
-          <h1 className="mt-4 font-display text-2xl font-bold text-white">
-            Session Not Found
+          <h1 className="mt-4 font-display text-2xl font-medium text-white">
+            Session not found
           </h1>
-          <p className="mt-2 text-sm text-slate-400">
+          <p className="mt-2 text-sm text-[#a3a3a3]">
             {error || "This booking link is invalid or has expired."}
           </p>
           <div className="mt-6 flex flex-col gap-2.5 sm:flex-row sm:justify-center">
@@ -371,17 +659,17 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
                 setLoading(true);
                 void fetchSession();
               }}
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-5 text-sm font-medium text-white transition hover:bg-white/10"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-[#5c5c5c] bg-transparent px-5 text-sm font-medium text-white hover:border-white"
             >
               <RefreshCw className="h-4 w-4" />
               Retry
             </button>
             <Link
               href="/"
-              className="btn-primary-gradient inline-flex h-11 items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold transition"
+              className="brand-btn-primary inline-flex h-11 items-center justify-center gap-2 rounded-xl px-5 text-sm"
             >
               <ArrowLeft className="h-4 w-4" />
-              Back to Booking
+              Back home
             </Link>
           </div>
         </div>
@@ -392,100 +680,86 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
   // PENDING: Waiting for Admin Approval
   if (session.status === "pending") {
     return (
-      <div className="gaming-grid-bg flex min-h-[100dvh] flex-col items-center justify-center px-4 py-10">
-        <div className="glass-card w-full max-w-md rounded-3xl p-6 text-center sm:p-8">
-          {/* Progress Stepper */}
+      <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#111318] px-4 py-10">
+        <div className="w-full max-w-md rounded-3xl border border-[#333333] bg-[#1c1c1c] p-6 text-center sm:p-8">
           <div className="mb-6 flex items-center justify-center gap-2 text-[11px] font-medium">
             <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-1 text-emerald-300">
               <CheckCircle2 className="h-3 w-3" />
               Booked
             </span>
-            <span className="h-px w-4 bg-white/15" />
+            <span className="h-px w-4 bg-[#333333]" />
             <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/35 bg-amber-500/15 px-2.5 py-1 text-amber-200">
               <Loader2 className="h-3 w-3 animate-spin" />
               Verifying
             </span>
-            <span className="h-px w-4 bg-white/15" />
-            <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-slate-400">
+            <span className="h-px w-4 bg-[#333333]" />
+            <span className="inline-flex items-center gap-1 rounded-full border border-[#333333] bg-[#262626] px-2.5 py-1 text-[#a3a3a3]">
               Play
             </span>
           </div>
 
-          {/* Animated radar pulse */}
-          <div className="relative mx-auto flex h-24 w-24 items-center justify-center">
-            <span className="animate-pulse-ring absolute inset-0 rounded-full border-2 border-cyan-400/45" />
-            <span className="animate-pulse-ring absolute inset-2 rounded-full border-2 border-emerald-400/40 [animation-delay:0.65s]" />
-            <div className="relative flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-emerald-500/25 to-cyan-500/25 text-emerald-200 ring-1 ring-emerald-400/45 shadow-[0_0_30px_-5px_rgba(16,185,129,0.5)]">
-              <ShieldCheck className="h-8 w-8" />
-            </div>
+          <div className="relative mx-auto flex h-20 w-20 items-center justify-center rounded-full border border-[#00b8d4]/40 bg-[#00b8d4]/10 text-[#8ee8f5]">
+            <ShieldCheck className="h-9 w-9" />
           </div>
 
-          <h1 className="mt-5 font-display text-2xl font-bold text-white sm:text-3xl">
-            Waiting for Approval
+          <h1 className="mt-5 font-display text-2xl font-medium text-white sm:text-3xl">
+            Waiting for approval
           </h1>
-          <p className="mt-2 text-sm leading-relaxed text-slate-400">
-            Keep this page open — your stream launches automatically the moment
-            your payment is verified. Checking every 3 seconds.
+          <p className="mt-2 text-sm leading-relaxed text-[#a3a3a3]">
+            Keep this page open — your game launches directly in fullscreen
+            landscape the moment your payment is verified.
           </p>
 
-          {/* Booking Details Summary */}
-          <div className="mt-6 space-y-2.5 rounded-2xl border border-white/10 bg-black/40 p-4 text-left text-sm">
+          <div className="mt-6 space-y-2.5 rounded-2xl border border-[#333333] bg-[#171717] p-4 text-left text-sm">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-slate-400">Player</span>
-              <span className="font-semibold text-white">
-                {session.player_name}
+              <span className="text-[#a3a3a3]">Player</span>
+              <span className="font-medium text-white">{session.player_name}</span>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[#a3a3a3]">Time Pack</span>
+              <span className="font-medium text-[#8ee8f5]">
+                {session.package_name ?? formatDurationLabel(session.duration_minutes)}
               </span>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <span className="text-slate-400">Time Pack</span>
-              <span className="font-medium text-emerald-300">
-                {session.package_name ??
-                  formatDurationLabel(session.duration_minutes)}{" "}
-                ({formatDurationLabel(session.duration_minutes)})
-              </span>
-            </div>
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-slate-400">Amount</span>
-              <span className="font-display font-bold text-white">
+              <span className="text-[#a3a3a3]">Amount</span>
+              <span className="tabular font-display font-medium text-white">
                 {formatNpr(session.amount_npr)}
               </span>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <span className="text-slate-400">Txn ID</span>
-              <span className="max-w-[60%] truncate font-mono text-xs text-cyan-300">
+              <span className="text-[#a3a3a3]">Txn ID</span>
+              <span className="max-w-[60%] truncate font-mono text-xs text-[#8ee8f5]">
                 {session.transaction_id}
               </span>
             </div>
           </div>
 
-          <div className="mt-4 flex items-center justify-center gap-2 rounded-xl border border-cyan-500/20 bg-cyan-500/5 px-3 py-2.5 text-xs text-cyan-200">
-            <RotateCw className="h-3.5 w-3.5 shrink-0" />
-            <span>Tip: Unlock auto-rotate so you can play in landscape!</span>
+          <div className="mt-4 flex items-center justify-center gap-2 rounded-xl border border-[#333333] bg-[#171717] px-3 py-2.5 text-xs text-[#d1d1d1]">
+            <RotateCw className="h-3.5 w-3.5 shrink-0 text-[#8ee8f5]" />
+            <span>Turn off portrait lock for landscape gameplay</span>
           </div>
 
-          <div className="mt-5 flex items-center justify-between gap-2 border-t border-white/10 pt-4 text-xs">
+          <div className="mt-5 flex items-center justify-between gap-2 border-t border-[#333333] pt-4 text-xs">
             <button
               type="button"
               onClick={() => void handleCopySessionLink()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 font-medium text-slate-300 transition hover:bg-white/10 hover:text-white"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#333333] bg-[#171717] px-2.5 py-1.5 font-medium text-[#d1d1d1] hover:text-white"
             >
               {copiedLink ? (
                 <>
                   <Check className="h-3.5 w-3.5 text-emerald-400" />
-                  Link Copied
+                  Copied
                 </>
               ) : (
                 <>
                   <Copy className="h-3.5 w-3.5" />
-                  Save Link
+                  Save link
                 </>
               )}
             </button>
-            <Link
-              href="/"
-              className="font-medium text-slate-400 transition hover:text-white"
-            >
-              ← Back Home
+            <Link href="/" className="font-medium text-[#a3a3a3] hover:text-white">
+              ← Back home
             </Link>
           </div>
         </div>
@@ -496,53 +770,61 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
   // REJECTED state
   if (session.status === "rejected") {
     return (
-      <div className="gaming-grid-bg flex min-h-[100dvh] flex-col items-center justify-center px-4 py-10">
-        <div className="glass-card w-full max-w-md rounded-3xl border-rose-500/30 p-7 text-center">
+      <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#111318] px-4 py-10">
+        <div className="w-full max-w-md rounded-3xl border border-rose-500/30 bg-[#1c1c1c] p-7 text-center">
           <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-rose-400/30 bg-rose-500/15 text-rose-400">
             <XCircle className="h-8 w-8" />
           </div>
-          <h1 className="mt-4 font-display text-2xl font-bold text-white">
-            Booking Rejected
+          <h1 className="mt-4 font-display text-2xl font-medium text-white">
+            Booking rejected
           </h1>
-          <p className="mt-2 text-sm leading-relaxed text-slate-400">
-            Admin could not verify payment for transaction{" "}
+          <p className="mt-2 text-sm leading-relaxed text-[#a3a3a3]">
+            Payment could not be verified for reference{" "}
             <code className="rounded bg-white/5 px-1.5 py-0.5 font-mono text-xs text-rose-300">
               {session.transaction_id}
             </code>
-            . If you already paid, contact the host with your receipt or submit
-            a fresh booking.
+            . Reach out with your receipt or submit a new booking.
           </p>
           <Link
             href="/"
-            className="btn-primary-gradient mt-6 inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl font-display text-sm font-bold transition"
+            className="brand-btn-primary mt-6 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl text-sm"
           >
             <Gamepad2 className="h-4 w-4" />
-            Book Again
+            Book again
           </Link>
         </div>
       </div>
     );
   }
 
-  // ACTIVE & STILL HAS TIME & STREAM URL IS AUTHORIZED
+  // ACTIVE & STREAM URL AUTHORIZED
   if (isPlaying && session.stream_url) {
     const isWarning = remainingSeconds <= 300;
     const isCritical = remainingSeconds <= 60;
     const showErrorOverlay = streamState === "error" || iframeTimedOut;
     const showConnectingOverlay =
       !showErrorOverlay && (streamState === "checking" || !iframeLoaded);
+    const showRotatePrompt =
+      isTouchDevice && isPortrait && !allowPortraitOverride && !showErrorOverlay;
+
+    const controllerStatusLabel = physicalPadConnected
+      ? physicalPadName || "Physical Controller"
+      : virtualPadActive || ctrlSettings.mode === "touch"
+      ? "PS5 DualSense Touch"
+      : "Keyboard & Mouse";
 
     return (
       <div
         ref={containerRef}
-        className="relative h-[100dvh] w-screen overflow-hidden bg-[#05070c] select-none"
+        className="relative h-[100dvh] w-screen overflow-hidden bg-[#090b0f] select-none"
       >
-        {/* Protected Full-Screen Game Stream Iframe — only mounted when reachable & not blocked */}
+        {/* Direct Game Stream Iframe (NO Moonlight home UI) */}
         {streamState === "ready" && !frameBlocked && (
           <iframe
+            ref={iframeRef}
             key={`${session.session_token}-${iframeKey}`}
             src={session.stream_url}
-            title="CloudRig Live Game Stream"
+            title="CloudRig Live PS5 Stream"
             allow="autoplay; fullscreen; gamepad; clipboard-read; clipboard-write"
             allowFullScreen
             onLoad={() => {
@@ -553,30 +835,60 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
               setStreamState("error");
               setStreamError("The stream frame failed to load.");
             }}
-            className={`h-full w-full border-0 bg-[#05070c] transition-opacity duration-300 ${
+            className={`h-full w-full border-0 bg-[#090b0f] transition-opacity duration-300 ${
               iframeLoaded && !showErrorOverlay ? "opacity-100" : "opacity-0"
             }`}
           />
         )}
 
-        {/* Dark Connecting Overlay (replaces blank white screen while loading) */}
-        {showConnectingOverlay && (
-          <div className="gaming-grid-bg absolute inset-0 z-20 flex flex-col items-center justify-center px-6 text-center">
-            <div className="glass-card w-full max-w-sm rounded-3xl p-7">
-              <div className="relative mx-auto flex h-20 w-20 items-center justify-center">
-                <span className="animate-pulse-ring absolute inset-0 rounded-full border-2 border-emerald-400/45" />
-                <div className="relative flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400 to-cyan-400 text-slate-950 shadow-lg shadow-emerald-500/30">
-                  <Gamepad2 className="h-7 w-7" />
-                </div>
+        {/* Mobile Portrait Orientation Gate */}
+        {showRotatePrompt && (
+          <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#0d1016]/98 px-6 text-center backdrop-blur-md">
+            <div className="mb-6 flex h-24 w-24 items-center justify-center rounded-3xl border border-[#00b8d4]/40 bg-[#00b8d4]/10 text-[#8ee8f5]">
+              <Smartphone className="h-11 w-11 animate-pulse -rotate-90 transition-transform duration-700" />
+            </div>
+            <h2 className="font-display text-2xl font-medium text-white">
+              Rotate your phone to landscape to play.
+            </h2>
+            <p className="mt-2 max-w-xs text-sm text-[#a3a3a3]">
+              Turn your phone sideways for fullscreen gameplay with full PS5
+              DualSense controls.
+            </p>
+            <button
+              type="button"
+              onClick={() => void enterFullscreenLandscape()}
+              className="brand-btn-primary mt-6 inline-flex h-12 items-center justify-center gap-2 rounded-xl px-6 text-sm"
+            >
+              <Maximize2 className="h-4 w-4" />
+              Enter Fullscreen &amp; Rotate
+            </button>
+            <button
+              type="button"
+              onClick={() => setAllowPortraitOverride(true)}
+              className="mt-4 text-xs text-[#a3a3a3] underline underline-offset-4 hover:text-white"
+            >
+              Continue in portrait anyway
+            </button>
+            {fullscreenNote && (
+              <p className="mt-3 max-w-xs text-xs text-amber-300">{fullscreenNote}</p>
+            )}
+          </div>
+        )}
+
+        {/* Connecting Overlay */}
+        {showConnectingOverlay && !showRotatePrompt && (
+          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#0d1016] px-6 text-center">
+            <div className="w-full max-w-sm rounded-3xl border border-[#333333] bg-[#171717] p-7">
+              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#00b8d4] text-[#061418]">
+                <Gamepad2 className="h-8 w-8" />
               </div>
-              <h2 className="mt-5 font-display text-xl font-bold text-white">
-                Connecting to Game PC...
+              <h2 className="mt-5 font-display text-xl font-medium text-white">
+                Launching game directly...
               </h2>
-              <p className="mt-2 text-xs leading-relaxed text-slate-400">
-                Starting your live stream session. This usually takes a few
-                seconds — please stay on this screen.
+              <p className="mt-2 text-xs leading-relaxed text-[#a3a3a3]">
+                Connecting to your assigned console in low-latency mode.
               </p>
-              <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3.5 py-1.5 font-mono text-xs font-semibold text-emerald-300">
+              <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-[#333333] bg-[#1c1c1c] px-3.5 py-1.5 font-mono text-xs text-[#8ee8f5]">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 {formatCountdownMMSS(remainingSeconds)} remaining
               </div>
@@ -584,123 +896,426 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
           </div>
         )}
 
-        {/* Stream Offline / Blocked / Timeout Fallback (NO MORE WHITE SCREEN!) */}
+        {/* Stream Error / Reconnect Overlay */}
         {showErrorOverlay && (
-          <div className="gaming-grid-bg absolute inset-0 z-30 flex flex-col items-center justify-center px-4 py-10 text-center">
-            <div className="glass-card w-full max-w-md rounded-3xl border-amber-400/30 p-7">
+          <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-[#0d1016] px-4 py-10 text-center">
+            <div className="w-full max-w-md rounded-3xl border border-amber-400/30 bg-[#171717] p-7">
               <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-amber-400/30 bg-amber-500/15 text-amber-300">
                 <WifiOff className="h-8 w-8" />
               </div>
-
-              <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-3 py-1 font-mono text-xs font-semibold text-emerald-300">
+              <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-[#333333] bg-[#1c1c1c] px-3 py-1 font-mono text-xs text-[#8ee8f5]">
                 <Timer className="h-3.5 w-3.5" />
-                Session Active • {formatCountdownMMSS(remainingSeconds)} left
+                Session Active · {formatCountdownMMSS(remainingSeconds)} left
               </div>
-
-              <h2 className="mt-4 font-display text-2xl font-bold text-white">
+              <h2 className="mt-4 font-display text-2xl font-medium text-white">
                 {frameBlocked
-                  ? "Browser Blocked Embedded Stream"
+                  ? "Embedded stream blocked"
                   : iframeTimedOut
-                  ? "Stream Took Too Long to Load"
-                  : "Stream Server Unreachable"}
+                  ? "Stream took too long to respond"
+                  : "Stream server unreachable"}
               </h2>
-
-              <p className="mt-2 text-sm leading-relaxed text-slate-400">
+              <p className="mt-2 text-sm leading-relaxed text-[#a3a3a3]">
                 {streamError ||
-                  "The host PC's streaming tunnel appears offline or expired right now. Ask the admin to start the stream host and update the tunnel URL."}
+                  "The host console stream is temporarily unreachable. Tap Retry to reconnect automatically."}
               </p>
-
               <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
                 <button
                   type="button"
                   onClick={() => void checkStreamHealth()}
-                  className="btn-primary-gradient inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold transition"
+                  className="brand-btn-primary inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl px-4 text-sm"
                 >
                   <RefreshCw className="h-4 w-4" />
-                  Retry Connection
+                  Retry connection
                 </button>
                 <a
                   href={session.stream_url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 text-sm font-semibold text-white transition hover:bg-white/10"
+                  className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-[#5c5c5c] px-4 text-sm font-medium text-white hover:border-white"
                 >
                   <ExternalLink className="h-4 w-4" />
-                  Open Directly
+                  Open directly
                 </a>
               </div>
-
-              <p className="mt-4 text-[11px] text-slate-500">
-                Your session link stays active until your timer ends. Refresh
-                anytime once the host is online.
-              </p>
             </div>
           </div>
         )}
 
-        {/* Compact Collapsible Floating HUD Pill */}
-        <div className="pointer-events-none fixed left-1/2 top-[max(0.5rem,env(safe-area-inset-top))] z-40 flex -translate-x-1/2 flex-col items-center">
-          <div className="pointer-events-auto flex flex-col items-center rounded-2xl border border-white/15 bg-[#070a12]/85 shadow-2xl shadow-black/80 backdrop-blur-xl transition-all">
-            <button
-              type="button"
-              onClick={() => setHudExpanded((v) => !v)}
-              className="flex items-center gap-2.5 px-3.5 py-1.5 text-xs font-semibold text-white"
-              aria-expanded={hudExpanded}
-              aria-label="Toggle session HUD"
-            >
+        {/* ============================================================ */}
+        {/* SINGLE SMALL FLOATING ARROW ICON (ONLY persistent control!)  */}
+        {/* ============================================================ */}
+        <button
+          type="button"
+          onClick={() => setOverlayOpen((v) => !v)}
+          aria-expanded={overlayOpen}
+          aria-label={overlayOpen ? "Hide gaming overlay" : "Open gaming overlay"}
+          className={`fixed right-[max(0.65rem,env(safe-area-inset-right))] top-[max(0.65rem,env(safe-area-inset-top))] z-[60] flex h-9 w-9 items-center justify-center rounded-full border backdrop-blur-md transition ${
+            overlayOpen
+              ? "border-[#00b8d4] bg-[#00b8d4] text-[#061418]"
+              : isCritical
+              ? "border-rose-500/70 bg-rose-950/75 text-rose-200"
+              : "border-white/25 bg-[#12141a]/65 text-white/90 hover:border-[#8ee8f5]"
+          }`}
+        >
+          {overlayOpen ? (
+            <ChevronRight className="h-4 w-4" />
+          ) : (
+            <ChevronLeft className="h-4 w-4" />
+          )}
+        </button>
+
+        {/* Backdrop click closes overlay */}
+        {overlayOpen && (
+          <div
+            onClick={() => setOverlayOpen(false)}
+            className="fixed inset-0 z-[50] bg-black/45 backdrop-blur-[2px]"
+          />
+        )}
+
+        {/* ============================================================ */}
+        {/* PS5-INSPIRED SLIDE-OVER GAMING OVERLAY (Timer + Controls)    */}
+        {/* ============================================================ */}
+        <aside
+          className={`fixed bottom-0 right-0 top-0 z-[55] flex w-[min(100vw,340px)] flex-col border-l border-[#333333] bg-[#14161c]/95 text-white shadow-2xl backdrop-blur-xl transition-transform duration-300 ease-out ${
+            overlayOpen ? "translate-x-0" : "translate-x-full pointer-events-none"
+          }`}
+          aria-hidden={!overlayOpen}
+        >
+          {/* Header & Timers */}
+          <div className="border-b border-[#2b2e38] px-5 pb-4 pt-5 pr-14">
+            <div className="flex items-center gap-2">
               <span
                 className={`h-2 w-2 rounded-full ${
-                  isCritical
-                    ? "animate-ping bg-rose-500"
-                    : isWarning
-                    ? "bg-amber-400"
-                    : "bg-emerald-400"
+                  streamState === "ready" && iframeLoaded
+                    ? "bg-emerald-400"
+                    : "bg-amber-400"
                 }`}
               />
-              <Timer
-                className={`h-3.5 w-3.5 ${
+              <span className="text-[11px] font-medium uppercase tracking-wider text-[#a3a3a3]">
+                {streamState === "ready" && iframeLoaded ? "Connected" : "Connecting"}
+                {pingMs !== null ? ` · ${pingMs} ms` : ""}
+              </span>
+            </div>
+
+            <div className="mt-3 grid grid-cols-2 gap-2.5">
+              <div className="rounded-xl border border-[#2b2e38] bg-[#1c1f27] p-3">
+                <p className="text-[10px] uppercase tracking-wider text-[#a3a3a3]">
+                  Elapsed
+                </p>
+                <p className="tabular mt-0.5 font-mono text-lg font-semibold text-white">
+                  {formatCountdown(elapsedSeconds)}
+                </p>
+              </div>
+              <div
+                className={`rounded-xl border p-3 ${
                   isCritical
-                    ? "text-rose-400"
+                    ? "border-rose-500/50 bg-rose-950/40"
                     : isWarning
-                    ? "text-amber-300"
-                    : "text-emerald-400"
-                }`}
-              />
-              <span
-                className={`font-mono text-sm font-bold tabular-nums ${
-                  isCritical
-                    ? "text-rose-400"
-                    : isWarning
-                    ? "text-amber-300"
-                    : "text-white"
+                    ? "border-amber-500/40 bg-amber-950/30"
+                    : "border-[#00b8d4]/35 bg-[#00b8d4]/10"
                 }`}
               >
-                {formatCountdownMMSS(remainingSeconds)}
-              </span>
-              {hudExpanded ? (
-                <ChevronUp className="h-3.5 w-3.5 text-slate-400" />
-              ) : (
-                <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
-              )}
-            </button>
+                <p className="text-[10px] uppercase tracking-wider text-[#a3a3a3]">
+                  Remaining
+                </p>
+                <p
+                  className={`tabular mt-0.5 font-mono text-lg font-semibold ${
+                    isCritical
+                      ? "text-rose-300"
+                      : isWarning
+                      ? "text-amber-300"
+                      : "text-[#8ee8f5]"
+                  }`}
+                >
+                  {formatCountdownMMSS(remainingSeconds)}
+                </p>
+              </div>
+            </div>
 
-            {hudExpanded && (
-              <div className="flex flex-col items-center gap-2 border-t border-white/10 px-3 py-2.5">
-                <div className="flex items-center gap-1.5 text-[11px] text-cyan-200">
-                  <RotateCw className="h-3 w-3 shrink-0" />
-                  <span>Rotate Phone for Best View</span>
+            <div className="mt-3 flex items-center gap-2 rounded-xl border border-[#2b2e38] bg-[#1c1f27] px-3 py-2 text-xs">
+              <Gamepad2 className="h-3.5 w-3.5 shrink-0 text-[#8ee8f5]" />
+              <span className="truncate text-[#e6e6e6]">{controllerStatusLabel}</span>
+            </div>
+          </div>
+
+          {/* Overlay Tabs */}
+          <div className="grid grid-cols-2 border-b border-[#2b2e38] text-xs font-medium">
+            <button
+              type="button"
+              onClick={() => setActiveTab("controller")}
+              className={`flex items-center justify-center gap-1.5 py-2.5 transition ${
+                activeTab === "controller"
+                  ? "border-b-2 border-[#00b8d4] text-white"
+                  : "text-[#a3a3a3] hover:text-white"
+              }`}
+            >
+              <Gamepad2 className="h-3.5 w-3.5" />
+              Controller
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("stream")}
+              className={`flex items-center justify-center gap-1.5 py-2.5 transition ${
+                activeTab === "stream"
+                  ? "border-b-2 border-[#00b8d4] text-white"
+                  : "text-[#a3a3a3] hover:text-white"
+              }`}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              Stream
+            </button>
+          </div>
+
+          {/* Scrollable Settings Body */}
+          <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4 text-xs">
+            {activeTab === "controller" ? (
+              <>
+                {/* Input Mode */}
+                <div>
+                  <label className="mb-1.5 block text-[11px] font-medium text-[#d1d1d1]">
+                    Input Mode
+                  </label>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {(
+                      [
+                        { id: "auto", label: "Auto" },
+                        { id: "touch", label: "DualSense Touch" },
+                        { id: "physical", label: "Bluetooth Pad" },
+                        { id: "kbm", label: "Key / Mouse" },
+                      ] as const
+                    ).map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => updateCtrlSettings({ mode: m.id })}
+                        className={`rounded-lg border px-2.5 py-2 text-[11px] font-medium transition ${
+                          ctrlSettings.mode === m.id
+                            ? "border-[#00b8d4] bg-[#00b8d4]/15 text-[#8ee8f5]"
+                            : "border-[#2b2e38] bg-[#1c1f27] text-[#d1d1d1] hover:border-[#5c5c5c]"
+                        }`}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-center gap-1.5">
+                {/* Button Size */}
+                <div>
+                  <div className="mb-1 flex justify-between text-[11px]">
+                    <span className="text-[#d1d1d1]">Button Size</span>
+                    <span className="tabular text-[#8ee8f5]">
+                      {Math.round(ctrlSettings.scale * 100)}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0.75}
+                    max={1.35}
+                    step={0.05}
+                    value={ctrlSettings.scale}
+                    onChange={(e) =>
+                      updateCtrlSettings({ scale: parseFloat(e.target.value) })
+                    }
+                    className="w-full accent-[#00b8d4]"
+                  />
+                </div>
+
+                {/* Joystick Sensitivity */}
+                <div>
+                  <div className="mb-1 flex justify-between text-[11px]">
+                    <span className="text-[#d1d1d1]">Joystick Sensitivity</span>
+                    <span className="tabular text-[#8ee8f5]">
+                      {Math.round(ctrlSettings.sensitivity * 100)}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0.5}
+                    max={1.6}
+                    step={0.05}
+                    value={ctrlSettings.sensitivity}
+                    onChange={(e) =>
+                      updateCtrlSettings({ sensitivity: parseFloat(e.target.value) })
+                    }
+                    className="w-full accent-[#00b8d4]"
+                  />
+                </div>
+
+                {/* Dead-zone */}
+                <div>
+                  <div className="mb-1 flex justify-between text-[11px]">
+                    <span className="text-[#d1d1d1]">Stick Dead-Zone</span>
+                    <span className="tabular text-[#8ee8f5]">
+                      {Math.round(ctrlSettings.deadzone * 100)}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0.04}
+                    max={0.25}
+                    step={0.01}
+                    value={ctrlSettings.deadzone}
+                    onChange={(e) =>
+                      updateCtrlSettings({ deadzone: parseFloat(e.target.value) })
+                    }
+                    className="w-full accent-[#00b8d4]"
+                  />
+                </div>
+
+                {/* Opacity */}
+                <div>
+                  <div className="mb-1 flex justify-between text-[11px]">
+                    <span className="text-[#d1d1d1]">Overlay Opacity</span>
+                    <span className="tabular text-[#8ee8f5]">
+                      {Math.round(ctrlSettings.opacity * 100)}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0.25}
+                    max={1.0}
+                    step={0.05}
+                    value={ctrlSettings.opacity}
+                    onChange={(e) =>
+                      updateCtrlSettings({ opacity: parseFloat(e.target.value) })
+                    }
+                    className="w-full accent-[#00b8d4]"
+                  />
+                </div>
+
+                {/* Button Mapping */}
+                <div>
+                  <label className="mb-1.5 block text-[11px] font-medium text-[#d1d1d1]">
+                    Button Mapping
+                  </label>
+                  <select
+                    value={ctrlSettings.mapping}
+                    onChange={(e) =>
+                      updateCtrlSettings({
+                        mapping: e.target.value as ButtonMapping,
+                      })
+                    }
+                    className="h-9 w-full rounded-lg border border-[#333333] bg-[#1c1f27] px-2.5 text-xs text-white outline-none focus:border-[#00b8d4]"
+                  >
+                    <option value="standard">Standard PS5 DualSense</option>
+                    <option value="swap_xo">Swap ✕ (Cross) ↔ ○ (Circle)</option>
+                    <option value="swap_triggers">Swap L1↔L2 &amp; R1↔R2</option>
+                    <option value="swap_sticks">Swap Left ↔ Right Stick</option>
+                  </select>
+                </div>
+
+                {/* Vibration Toggle */}
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateCtrlSettings({ vibration: !ctrlSettings.vibration })
+                  }
+                  className="flex w-full items-center justify-between rounded-xl border border-[#2b2e38] bg-[#1c1f27] px-3 py-2.5"
+                >
+                  <span className="flex items-center gap-2 text-[#e6e6e6]">
+                    <Vibrate className="h-4 w-4 text-[#8ee8f5]" />
+                    Vibration / Haptics
+                  </span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                      ctrlSettings.vibration
+                        ? "bg-[#00b8d4]/20 text-[#8ee8f5]"
+                        : "bg-[#2b2e38] text-[#a3a3a3]"
+                    }`}
+                  >
+                    {ctrlSettings.vibration ? "ON" : "OFF"}
+                  </span>
+                </button>
+
+                {/* Reset All Controls Safety Button */}
+                <button
+                  type="button"
+                  onClick={() => postToStream({ type: "cloudrig:reset" })}
+                  className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#333333] bg-[#1c1f27] py-2 text-[11px] font-medium text-[#d1d1d1] hover:border-[#00b8d4] hover:text-white"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Release All Stuck Inputs
+                </button>
+              </>
+            ) : (
+              <>
+                {/* Streaming Quality Preset */}
+                <div>
+                  <label className="mb-1.5 block text-[11px] font-medium text-[#d1d1d1]">
+                    Streaming Quality Preset
+                  </label>
+                  <div className="space-y-1.5">
+                    {(
+                      [
+                        {
+                          id: "low_latency",
+                          title: "Low Latency (Mobile Data)",
+                          desc: "720p · 60 FPS · 4.5 Mbps · H.264",
+                        },
+                        {
+                          id: "balanced",
+                          title: "Balanced (Wi-Fi — Recommended)",
+                          desc: "720p · 60 FPS · 8 Mbps · H.264",
+                        },
+                        {
+                          id: "hd",
+                          title: "HD Quality (Fast 5 GHz Wi-Fi)",
+                          desc: "1080p · 60 FPS · 14 Mbps · H.264",
+                        },
+                      ] as const
+                    ).map((q) => (
+                      <button
+                        key={q.id}
+                        type="button"
+                        onClick={() => applyQualityPreset(q.id)}
+                        className={`flex w-full flex-col rounded-xl border p-3 text-left transition ${
+                          qualityPreset === q.id
+                            ? "border-[#00b8d4] bg-[#00b8d4]/15"
+                            : "border-[#2b2e38] bg-[#1c1f27] hover:border-[#5c5c5c]"
+                        }`}
+                      >
+                        <span className="font-medium text-white">{q.title}</span>
+                        <span className="mt-0.5 text-[11px] text-[#a3a3a3]">
+                          {q.desc}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-[10px] text-[#a3a3a3]">
+                    Tap Reload Stream below to apply a new resolution/bitrate.
+                  </p>
+                </div>
+
+                {/* Connection Details */}
+                <div className="rounded-xl border border-[#2b2e38] bg-[#1c1f27] p-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="flex items-center gap-1.5 text-[#a3a3a3]">
+                      <Wifi className="h-3.5 w-3.5" /> Ping
+                    </span>
+                    <span className="tabular font-mono text-white">
+                      {pingMs !== null ? `${pingMs} ms` : "Checking..."}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[#a3a3a3]">Orientation</span>
+                    <span className="text-white">
+                      {isPortrait ? "Portrait" : "Landscape"}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Display & Stream Actions */}
+                <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
-                    onClick={toggleFullscreen}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400/30 bg-emerald-500/15 px-3 py-1.5 text-[11px] font-semibold text-emerald-200 transition hover:bg-emerald-500/25"
+                    onClick={() => void toggleFullscreen()}
+                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-[#333333] bg-[#1c1f27] font-medium text-white hover:border-[#00b8d4]"
                   >
                     {isFullscreen ? (
                       <>
                         <Minimize2 className="h-3.5 w-3.5" />
-                        Exit
+                        Exit Full
                       </>
                     ) : (
                       <>
@@ -709,69 +1324,82 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
                       </>
                     )}
                   </button>
-
                   <button
                     type="button"
                     onClick={() => void checkStreamHealth()}
-                    className="inline-flex items-center gap-1 rounded-xl border border-cyan-400/25 bg-cyan-500/10 px-2.5 py-1.5 text-[11px] font-medium text-cyan-200 transition hover:bg-cyan-500/20"
-                    title="Reload stream"
+                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-[#333333] bg-[#1c1f27] font-medium text-white hover:border-[#00b8d4]"
                   >
-                    <RefreshCw className="h-3 w-3" />
+                    <RefreshCw className="h-3.5 w-3.5" />
                     Reload
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setConfirmExitOpen(true)}
-                    className="inline-flex items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-2.5 py-1.5 text-[11px] font-medium text-slate-300 transition hover:border-rose-500/40 hover:text-rose-200"
-                  >
-                    <LogOut className="h-3.5 w-3.5" />
-                    Leave
                   </button>
                 </div>
 
                 {fullscreenNote && (
-                  <p className="max-w-[240px] text-center text-[10px] leading-snug text-amber-200">
+                  <p className="text-[10px] leading-snug text-amber-300">
                     {fullscreenNote}
                   </p>
                 )}
 
-                {isCritical && (
-                  <p className="text-[10px] font-semibold text-rose-300">
-                    Less than 1 minute remaining!
-                  </p>
-                )}
-              </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    postToStream({ type: "cloudrig:toggle-sidebar" });
+                    setOverlayOpen(false);
+                  }}
+                  className="w-full rounded-xl border border-[#2b2e38] py-2 text-[11px] text-[#a3a3a3] hover:text-white"
+                >
+                  Open Advanced Stream Menu
+                </button>
+              </>
             )}
           </div>
-        </div>
+
+          {/* Sticky Footer: Exit Game */}
+          <div className="border-t border-[#2b2e38] p-4">
+            <button
+              type="button"
+              onClick={() => setConfirmExitOpen(true)}
+              className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-rose-500/40 bg-rose-500/15 text-sm font-medium text-rose-200 transition hover:bg-rose-500/25"
+            >
+              <LogOut className="h-4 w-4" />
+              Exit Game
+            </button>
+          </div>
+        </aside>
 
         {/* Exit Confirmation Modal */}
         {confirmExitOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-            <div className="glass-card w-full max-w-xs rounded-2xl p-5 text-center">
-              <h2 className="font-display text-lg font-bold text-white">
-                Leave Stream View?
+          <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+            <div className="w-full max-w-xs rounded-2xl border border-[#333333] bg-[#1c1c1c] p-5 text-center">
+              <div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-rose-500/15 text-rose-300">
+                <X className="h-5 w-5" />
+              </div>
+              <h2 className="font-display text-lg font-medium text-white">
+                Exit Game?
               </h2>
-              <p className="mt-1.5 text-xs text-slate-400">
-                Your session timer will keep running until{" "}
-                {formatCountdownMMSS(remainingSeconds)} runs out. You can reopen
-                this link anytime before it expires.
+              <p className="mt-1.5 text-xs text-[#a3a3a3]">
+                All controller inputs will be released safely. Your session
+                remains resumable until{" "}
+                <span className="tabular text-white">
+                  {formatCountdownMMSS(remainingSeconds)}
+                </span>{" "}
+                runs out.
               </p>
               <div className="mt-4 flex gap-2">
                 <button
                   type="button"
                   onClick={() => setConfirmExitOpen(false)}
-                  className="h-10 flex-1 rounded-xl border border-white/15 bg-white/5 text-xs font-semibold text-white hover:bg-white/10"
+                  className="h-10 flex-1 rounded-xl border border-[#5c5c5c] text-xs font-medium text-white hover:border-white"
                 >
-                  Keep Playing
+                  Keep playing
                 </button>
-                <Link
-                  href="/"
-                  className="flex h-10 flex-1 items-center justify-center rounded-xl bg-rose-500 text-xs font-bold text-white hover:bg-rose-400"
+                <button
+                  type="button"
+                  onClick={() => void handleExitGame()}
+                  className="h-10 flex-1 rounded-xl bg-rose-500 text-xs font-semibold text-white hover:bg-rose-400"
                 >
-                  Go Home
-                </Link>
+                  Exit game
+                </button>
               </div>
             </div>
           </div>
@@ -780,33 +1408,32 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
     );
   }
 
-  // Active status but admin hasn't configured stream_url yet
+  // Active status without configured stream_url
   if (
     session.status === "active" &&
     remainingSeconds > 0 &&
     !session.stream_url
   ) {
     return (
-      <div className="gaming-grid-bg flex min-h-[100dvh] flex-col items-center justify-center px-4 py-10">
-        <div className="glass-card w-full max-w-md rounded-3xl border-amber-500/30 p-7 text-center">
+      <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#111318] px-4 py-10">
+        <div className="w-full max-w-md rounded-3xl border border-amber-500/30 bg-[#1c1c1c] p-7 text-center">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-amber-400/30 bg-amber-500/15 text-amber-300">
             <AlertTriangle className="h-7 w-7" />
           </div>
-          <h1 className="mt-4 font-display text-2xl font-bold text-white">
-            Stream URL Not Configured
+          <h1 className="mt-4 font-display text-2xl font-medium text-white">
+            Stream not configured
           </h1>
-          <p className="mt-2 text-sm text-slate-400">
+          <p className="mt-2 text-sm text-[#a3a3a3]">
             Your session is active ({formatCountdownMMSS(remainingSeconds)}{" "}
-            left), but the host has not set a streaming URL yet. Please notify
-            the admin.
+            left), waiting for the host stream connection.
           </p>
           <button
             type="button"
             onClick={() => void fetchSession()}
-            className="btn-primary-gradient mt-5 inline-flex h-11 items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold transition"
+            className="brand-btn-primary mt-5 inline-flex h-11 items-center justify-center gap-2 rounded-xl px-5 text-sm"
           >
             <RefreshCw className="h-4 w-4" />
-            Check Again
+            Check again
           </button>
         </div>
       </div>
@@ -815,37 +1442,37 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
 
   // COMPLETED / FORCE_STOPPED / TIME EXPIRED (iframe completely unmounted)
   return (
-    <div className="gaming-grid-bg flex min-h-[100dvh] flex-col items-center justify-center px-4 py-10">
-      <div className="glass-card w-full max-w-md rounded-3xl p-7 text-center sm:p-8">
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-white/10 bg-slate-800/80 text-emerald-400 shadow-inner">
+    <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#111318] px-4 py-10">
+      <div className="w-full max-w-md rounded-3xl border border-[#333333] bg-[#1c1c1c] p-7 text-center sm:p-8">
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl border border-[#333333] bg-[#171717] text-[#8ee8f5]">
           <Clock className="h-8 w-8" />
         </div>
 
-        <h1 className="mt-5 font-display text-2xl font-bold text-white sm:text-3xl">
-          Session Ended
+        <h1 className="mt-5 font-display text-2xl font-medium text-white sm:text-3xl">
+          Session ended
         </h1>
-        <p className="mt-2 text-sm leading-relaxed text-slate-400">
+        <p className="mt-2 text-sm leading-relaxed text-[#a3a3a3]">
           {session.status === "force_stopped"
-            ? "Your session was stopped by the admin. Reach out if you have any questions."
-            : "Your game time is up and the stream has been securely disconnected. Thanks for playing!"}
+            ? "Your session was stopped by the host. Reach out if you have any questions."
+            : "Your game time is up and all controls were safely disconnected. Thanks for playing!"}
         </p>
 
-        <div className="mt-6 space-y-2.5 rounded-2xl border border-white/10 bg-black/40 p-4 text-left text-sm">
+        <div className="mt-6 space-y-2.5 rounded-2xl border border-[#333333] bg-[#171717] p-4 text-left text-sm">
           <div className="flex items-center justify-between">
-            <span className="text-slate-400">Player</span>
-            <span className="font-semibold text-white">
-              {session.player_name}
+            <span className="text-[#a3a3a3]">Player</span>
+            <span className="font-medium text-white">{session.player_name}</span>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-[#a3a3a3]">Time Elapsed</span>
+            <span className="tabular font-mono text-[#8ee8f5]">
+              {elapsedSeconds > 0
+                ? formatCountdown(elapsedSeconds)
+                : formatDurationLabel(session.duration_minutes)}
             </span>
           </div>
           <div className="flex items-center justify-between">
-            <span className="text-slate-400">Time Played</span>
-            <span className="font-medium text-slate-200">
-              {formatDurationLabel(session.duration_minutes)}
-            </span>
-          </div>
-          <div className="flex items-center justify-between">
-            <span className="text-slate-400">Amount</span>
-            <span className="font-display font-bold text-emerald-300">
+            <span className="text-[#a3a3a3]">Amount</span>
+            <span className="tabular font-display font-medium text-white">
               {formatNpr(session.amount_npr)}
             </span>
           </div>
@@ -853,10 +1480,10 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
 
         <Link
           href="/"
-          className="btn-primary-gradient mt-6 inline-flex h-13 w-full items-center justify-center gap-2 rounded-2xl font-display text-base font-bold transition"
+          className="brand-btn-primary mt-6 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl text-sm"
         >
-          <Gamepad2 className="h-5 w-5" />
-          Book Another Session
+          <Gamepad2 className="h-4 w-4" />
+          Return to CloudRig
         </Link>
       </div>
     </div>
