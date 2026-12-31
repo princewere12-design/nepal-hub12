@@ -67,37 +67,95 @@
 
   let settings = loadSettings();
 
-  function applyMoonlightSettings(qualityPreset) {
+  function applyMoonlightSettings(qualityPreset, rendererMode) {
     try {
       const raw = localStorage.getItem("mlSettings");
-      const current = raw ? JSON.parse(raw) : {};
+      let current = {};
+      try {
+        const parsed = raw ? JSON.parse(raw) : {};
+        if (parsed && typeof parsed === "object") current = parsed;
+      } catch (_) {
+        localStorage.removeItem("mlSettings");
+      }
       const next = Object.assign({}, current);
 
+      // Hide moonlight's sidebar toggle when embedded inside CloudRig's iframe
       if (IS_EMBEDDED) next.hideSidebarButton = true;
-      if (!current.videoCodec) next.videoCodec = "h264";
-      if (!current.fps) next.fps = 60;
-      if (!current.bitrate) next.bitrate = 8000;
-      if (!current.videoSize) next.videoSize = "custom";
-      if (!current.videoSizeCustom) next.videoSizeCustom = { width: 1280, height: 720 };
+
+      // Sanitize any invalid/null values that could make moonlight-web report
+      // "video stream: null" or fail to create a video renderer.
+      if (!next.videoCodec || typeof next.videoCodec !== "string") {
+        next.videoCodec = "h264";
+      }
+      if (!next.fps || typeof next.fps !== "number" || next.fps < 15) {
+        next.fps = 60;
+      }
+      if (!next.bitrate || typeof next.bitrate !== "number" || next.bitrate < 500) {
+        next.bitrate = 8000;
+      }
+      if (
+        !next.videoSize ||
+        !["720p", "1080p", "1440p", "4k", "native", "custom"].includes(next.videoSize)
+      ) {
+        next.videoSize = "720p";
+      }
+      if (
+        !next.videoSizeCustom ||
+        typeof next.videoSizeCustom.width !== "number" ||
+        typeof next.videoSizeCustom.height !== "number" ||
+        next.videoSizeCustom.width < 320 ||
+        next.videoSizeCustom.height < 240
+      ) {
+        next.videoSizeCustom = { width: 1280, height: 720 };
+      }
+      if (
+        !next.dataTransport ||
+        !["auto", "webrtc", "websocket"].includes(next.dataTransport)
+      ) {
+        next.dataTransport = "auto";
+      }
+      if (typeof next.hdr !== "boolean") next.hdr = false;
+      if (typeof next.forceVideoElementRenderer !== "boolean") {
+        next.forceVideoElementRenderer = false;
+      }
+      if (typeof next.canvasRenderer !== "boolean") {
+        next.canvasRenderer = false;
+      }
 
       if (qualityPreset === "low_latency") {
         next.bitrate = 4500;
         next.fps = 60;
         next.videoCodec = "h264";
-        next.videoSize = "custom";
+        next.videoSize = "720p";
         next.videoSizeCustom = { width: 1280, height: 720 };
+        next.hdr = false;
       } else if (qualityPreset === "balanced") {
         next.bitrate = 8000;
         next.fps = 60;
         next.videoCodec = "h264";
-        next.videoSize = "custom";
+        next.videoSize = "720p";
         next.videoSizeCustom = { width: 1280, height: 720 };
+        next.hdr = false;
       } else if (qualityPreset === "hd") {
         next.bitrate = 14000;
         next.fps = 60;
         next.videoCodec = "h264";
-        next.videoSize = "custom";
+        next.videoSize = "1080p";
         next.videoSizeCustom = { width: 1920, height: 1080 };
+        next.hdr = false;
+      }
+
+      if (rendererMode === "video") {
+        next.forceVideoElementRenderer = true;
+        next.canvasRenderer = false;
+        next.videoCodec = "h264";
+      } else if (rendererMode === "canvas") {
+        next.forceVideoElementRenderer = false;
+        next.canvasRenderer = true;
+        next.videoCodec = "h264";
+      } else if (rendererMode === "auto") {
+        next.forceVideoElementRenderer = false;
+        next.canvasRenderer = false;
       }
 
       next.controllerConfig = Object.assign({}, next.controllerConfig || {}, {
@@ -108,7 +166,7 @@
     } catch (_) {}
   }
 
-  applyMoonlightSettings(null);
+  applyMoonlightSettings(null, null);
 
   let physicalGamepadName = null;
   let physicalConnected = false;
@@ -820,10 +878,13 @@
       saveSettings();
       applyVisualSettings();
       notifyParentStatus();
-    } else if (msg.type === "cloudrig:quality" && msg.preset) {
-      applyMoonlightSettings(msg.preset);
+    } else if (msg.type === "cloudrig:quality" && (msg.preset || msg.renderer)) {
+      applyMoonlightSettings(msg.preset || null, msg.renderer || null);
       try {
-        window.parent.postMessage({ type: "cloudrig:quality-applied", preset: msg.preset }, "*");
+        window.parent.postMessage(
+          { type: "cloudrig:quality-applied", preset: msg.preset, renderer: msg.renderer },
+          "*"
+        );
       } catch (_) {}
     } else if (msg.type === "cloudrig:toggle-sidebar") {
       const btn = document.getElementById("sidebar-button");

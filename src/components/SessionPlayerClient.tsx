@@ -53,6 +53,7 @@ type ControllerMode = "auto" | "touch" | "physical" | "kbm";
 type ControllerStyle = "moonlight" | "dualsense";
 type ButtonMapping = "standard" | "swap_xo" | "swap_triggers" | "swap_sticks";
 type QualityPreset = "low_latency" | "balanced" | "hd";
+type VideoRendererMode = "auto" | "video" | "canvas";
 
 interface ControllerSettings {
   mode: ControllerMode;
@@ -78,6 +79,18 @@ const DEFAULT_CTRL_SETTINGS: ControllerSettings = {
 
 const CTRL_STORAGE_KEY = "cr_controller_settings_v3";
 const QUALITY_STORAGE_KEY = "cr_stream_quality_v2";
+const RENDERER_STORAGE_KEY = "cr_video_renderer_v1";
+
+function loadSavedRenderer(): VideoRendererMode {
+  if (typeof window === "undefined") return "auto";
+  try {
+    const raw = window.localStorage.getItem(RENDERER_STORAGE_KEY);
+    if (raw === "auto" || raw === "video" || raw === "canvas") return raw;
+  } catch {
+    // ignore storage errors
+  }
+  return "auto";
+}
 
 function loadSavedControllerSettings(): ControllerSettings {
   if (typeof window === "undefined") return DEFAULT_CTRL_SETTINGS;
@@ -130,6 +143,9 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
 
   // Single floating arrow & slide-over overlay state
   const [overlayOpen, setOverlayOpen] = useState(false);
+  const [peekTimerVisible, setPeekTimerVisible] = useState(false);
+  const peekTimerRef = useRef<number | null>(null);
+  const prevOverlayOpenRef = useRef(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [fullscreenNote, setFullscreenNote] = useState<string | null>(null);
   const [confirmExitOpen, setConfirmExitOpen] = useState(false);
@@ -143,6 +159,7 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
   // PS5 Controller settings synced live to iframe via postMessage
   const [ctrlSettings, setCtrlSettings] = useState<ControllerSettings>(DEFAULT_CTRL_SETTINGS);
   const [qualityPreset, setQualityPreset] = useState<QualityPreset>("balanced");
+  const [rendererMode, setRendererMode] = useState<VideoRendererMode>("auto");
   const [physicalPadConnected, setPhysicalPadConnected] = useState(false);
   const [physicalPadName, setPhysicalPadName] = useState<string | null>(null);
   const [virtualPadActive, setVirtualPadActive] = useState(false);
@@ -155,11 +172,32 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
   useEffect(() => {
     setCtrlSettings(loadSavedControllerSettings());
     setQualityPreset(loadSavedQuality());
+    setRendererMode(loadSavedRenderer());
     const touch =
       "ontouchstart" in window ||
       navigator.maxTouchPoints > 0 ||
       window.matchMedia("(pointer: coarse)").matches;
     setIsTouchDevice(touch);
+  }, []);
+
+  // Show compact timer pill for exactly 5 seconds, then smoothly tuck it inside the arrow menu
+  const flashTimerFor5s = useCallback(() => {
+    if (peekTimerRef.current) {
+      window.clearTimeout(peekTimerRef.current);
+    }
+    setPeekTimerVisible(true);
+    peekTimerRef.current = window.setTimeout(() => {
+      setPeekTimerVisible(false);
+      peekTimerRef.current = null;
+    }, 5000);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (peekTimerRef.current) {
+        window.clearTimeout(peekTimerRef.current);
+      }
+    };
   }, []);
 
   // Track orientation dynamically
@@ -257,6 +295,19 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
         // ignore
       }
       postToStream({ type: "cloudrig:quality", preset });
+    },
+    [postToStream]
+  );
+
+  const applyRendererMode = useCallback(
+    (renderer: VideoRendererMode) => {
+      setRendererMode(renderer);
+      try {
+        window.localStorage.setItem(RENDERER_STORAGE_KEY, renderer);
+      } catch {
+        // ignore
+      }
+      postToStream({ type: "cloudrig:quality", renderer });
     },
     [postToStream]
   );
@@ -437,18 +488,26 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
   // Push initial settings & request status once iframe loads (not on every slider drag)
   const ctrlSettingsRef = useRef(ctrlSettings);
   const qualityPresetRef = useRef(qualityPreset);
+  const rendererModeRef = useRef(rendererMode);
   useEffect(() => {
     ctrlSettingsRef.current = ctrlSettings;
   }, [ctrlSettings]);
   useEffect(() => {
     qualityPresetRef.current = qualityPreset;
   }, [qualityPreset]);
+  useEffect(() => {
+    rendererModeRef.current = rendererMode;
+  }, [rendererMode]);
 
   useEffect(() => {
     if (!iframeLoaded) return;
     const t1 = window.setTimeout(() => {
       postToStream({ type: "cloudrig:settings", settings: ctrlSettingsRef.current });
-      postToStream({ type: "cloudrig:quality", preset: qualityPresetRef.current });
+      postToStream({
+        type: "cloudrig:quality",
+        preset: qualityPresetRef.current,
+        renderer: rendererModeRef.current,
+      });
       postToStream({ type: "cloudrig:ping" });
     }, 600);
     const t2 = window.setTimeout(() => {
@@ -459,6 +518,25 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
       window.clearTimeout(t2);
     };
   }, [iframeLoaded, postToStream]);
+
+  // Flash timer pill for 5 seconds when gameplay starts AND every time overlay menu closes
+  useEffect(() => {
+    if (iframeLoaded && streamState === "ready") {
+      flashTimerFor5s();
+    }
+  }, [iframeLoaded, streamState, flashTimerFor5s]);
+
+  useEffect(() => {
+    if (prevOverlayOpenRef.current && !overlayOpen && iframeLoaded && streamState === "ready") {
+      flashTimerFor5s();
+    }
+    if (overlayOpen && peekTimerRef.current) {
+      window.clearTimeout(peekTimerRef.current);
+      peekTimerRef.current = null;
+      setPeekTimerVisible(false);
+    }
+    prevOverlayOpenRef.current = overlayOpen;
+  }, [overlayOpen, iframeLoaded, streamState, flashTimerFor5s]);
 
   const isPlaying =
     session?.status === "active" &&
@@ -947,27 +1025,52 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
         )}
 
         {/* ============================================================ */}
-        {/* SINGLE SMALL FLOATING ARROW ICON (ONLY persistent control!)  */}
+        {/* SINGLE FLOATING ARROW + 5-SECOND AUTO-HIDE TIMER PILL        */}
         {/* ============================================================ */}
-        <button
-          type="button"
-          onClick={() => setOverlayOpen((v) => !v)}
-          aria-expanded={overlayOpen}
-          aria-label={overlayOpen ? "Hide gaming overlay" : "Open gaming overlay"}
-          className={`fixed right-[max(0.65rem,env(safe-area-inset-right))] top-[max(0.65rem,env(safe-area-inset-top))] z-[60] flex h-9 w-9 items-center justify-center rounded-full border backdrop-blur-md transition ${
-            overlayOpen
-              ? "border-[#00b8d4] bg-[#00b8d4] text-[#061418]"
-              : isCritical
-              ? "border-rose-500/70 bg-rose-950/75 text-rose-200"
-              : "border-white/25 bg-[#12141a]/65 text-white/90 hover:border-[#8ee8f5]"
-          }`}
-        >
-          {overlayOpen ? (
-            <ChevronRight className="h-4 w-4" />
-          ) : (
-            <ChevronLeft className="h-4 w-4" />
-          )}
-        </button>
+        <div className="pointer-events-none fixed right-[max(0.65rem,env(safe-area-inset-right))] top-[max(0.65rem,env(safe-area-inset-top))] z-[60] flex items-center gap-2">
+          {/* Timer pill appears for 5s on stream start & whenever menu closes, then hides inside menu */}
+          <div
+            className={`flex items-center gap-1.5 rounded-full border border-white/20 bg-[#12141a]/80 px-3 py-1.5 font-mono text-xs font-semibold tabular-nums shadow-lg backdrop-blur-md transition-all duration-300 ${
+              peekTimerVisible && !overlayOpen
+                ? "translate-x-0 opacity-100"
+                : "pointer-events-none translate-x-3 opacity-0"
+            } ${
+              isCritical
+                ? "border-rose-500/60 text-rose-300"
+                : isWarning
+                ? "border-amber-500/50 text-amber-300"
+                : "text-white"
+            }`}
+            aria-hidden={!(peekTimerVisible && !overlayOpen)}
+          >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                isCritical ? "animate-ping bg-rose-400" : isWarning ? "bg-amber-400" : "bg-[#00b8d4]"
+              }`}
+            />
+            <span>{formatCountdownMMSS(remainingSeconds)}</span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setOverlayOpen((v) => !v)}
+            aria-expanded={overlayOpen}
+            aria-label={overlayOpen ? "Hide gaming overlay" : "Open gaming overlay"}
+            className={`pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border backdrop-blur-md transition ${
+              overlayOpen
+                ? "border-[#00b8d4] bg-[#00b8d4] text-[#061418]"
+                : isCritical
+                ? "border-rose-500/70 bg-rose-950/75 text-rose-200"
+                : "border-white/25 bg-[#12141a]/65 text-white/90 hover:border-[#8ee8f5]"
+            }`}
+          >
+            {overlayOpen ? (
+              <ChevronRight className="h-4 w-4" />
+            ) : (
+              <ChevronLeft className="h-4 w-4" />
+            )}
+          </button>
+        </div>
 
         {/* Backdrop click closes overlay */}
         {overlayOpen && (
@@ -978,16 +1081,16 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
         )}
 
         {/* ============================================================ */}
-        {/* PS5-INSPIRED SLIDE-OVER GAMING OVERLAY (Timer + Controls)    */}
+        {/* FULLY SCROLLABLE PS5 / MOONLIGHT GAMING OVERLAY              */}
         {/* ============================================================ */}
         <aside
-          className={`fixed bottom-0 right-0 top-0 z-[55] flex w-[min(100vw,340px)] flex-col border-l border-[#333333] bg-[#14161c]/95 text-white shadow-2xl backdrop-blur-xl transition-transform duration-300 ease-out ${
-            overlayOpen ? "translate-x-0" : "translate-x-full pointer-events-none"
+          className={`fixed bottom-0 right-0 top-0 z-[55] h-[100dvh] w-[min(100vw,340px)] touch-pan-y overflow-y-auto overscroll-contain border-l border-[#333333] bg-[#14161c]/96 text-white shadow-2xl backdrop-blur-xl transition-transform duration-300 ease-out [-webkit-overflow-scrolling:touch] ${
+            overlayOpen ? "translate-x-0" : "pointer-events-none translate-x-full"
           }`}
           aria-hidden={!overlayOpen}
         >
-          {/* Header & Timers */}
-          <div className="border-b border-[#2b2e38] px-5 pb-4 pt-5 pr-14">
+          {/* Compact Header & Timers (scrolls smoothly on short landscape phones) */}
+          <div className="border-b border-[#2b2e38] px-4 pb-3.5 pt-4 pr-14">
             <div className="flex items-center gap-2">
               <span
                 className={`h-2 w-2 rounded-full ${
@@ -1002,17 +1105,17 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
               </span>
             </div>
 
-            <div className="mt-3 grid grid-cols-2 gap-2.5">
-              <div className="rounded-xl border border-[#2b2e38] bg-[#1c1f27] p-3">
+            <div className="mt-2.5 grid grid-cols-2 gap-2">
+              <div className="rounded-xl border border-[#2b2e38] bg-[#1c1f27] px-3 py-2">
                 <p className="text-[10px] uppercase tracking-wider text-[#a3a3a3]">
                   Elapsed
                 </p>
-                <p className="tabular mt-0.5 font-mono text-lg font-semibold text-white">
+                <p className="tabular font-mono text-base font-semibold text-white">
                   {formatCountdown(elapsedSeconds)}
                 </p>
               </div>
               <div
-                className={`rounded-xl border p-3 ${
+                className={`rounded-xl border px-3 py-2 ${
                   isCritical
                     ? "border-rose-500/50 bg-rose-950/40"
                     : isWarning
@@ -1024,7 +1127,7 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
                   Remaining
                 </p>
                 <p
-                  className={`tabular mt-0.5 font-mono text-lg font-semibold ${
+                  className={`tabular font-mono text-base font-semibold ${
                     isCritical
                       ? "text-rose-300"
                       : isWarning
@@ -1037,14 +1140,14 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
               </div>
             </div>
 
-            <div className="mt-3 flex items-center gap-2 rounded-xl border border-[#2b2e38] bg-[#1c1f27] px-3 py-2 text-xs">
+            <div className="mt-2 flex items-center gap-2 rounded-xl border border-[#2b2e38] bg-[#1c1f27] px-3 py-1.5 text-xs">
               <Gamepad2 className="h-3.5 w-3.5 shrink-0 text-[#8ee8f5]" />
               <span className="truncate text-[#e6e6e6]">{controllerStatusLabel}</span>
             </div>
           </div>
 
           {/* Overlay Tabs */}
-          <div className="grid grid-cols-2 border-b border-[#2b2e38] text-xs font-medium">
+          <div className="sticky top-0 z-10 grid grid-cols-2 border-b border-[#2b2e38] bg-[#14161c]/95 text-xs font-medium backdrop-blur">
             <button
               type="button"
               onClick={() => setActiveTab("controller")}
@@ -1071,8 +1174,8 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
             </button>
           </div>
 
-          {/* Scrollable Settings Body */}
-          <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4 text-xs">
+          {/* Settings Body (scrolls freely inside aside with generous bottom padding) */}
+          <div className="space-y-4 px-4 py-4 text-xs">
             {activeTab === "controller" ? (
               <>
                 {/* Controller Style (Moonlight Built-in vs PS5 DualSense) */}
@@ -1320,6 +1423,38 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
                   </p>
                 </div>
 
+                {/* Video Renderer (fixes "video stream null" on incompatible browsers!) */}
+                <div>
+                  <label className="mb-1.5 block text-[11px] font-medium text-[#d1d1d1]">
+                    Video Renderer (Fix black/null video)
+                  </label>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(
+                      [
+                        { id: "auto", label: "Auto" },
+                        { id: "video", label: "Video (HW)" },
+                        { id: "canvas", label: "Canvas" },
+                      ] as const
+                    ).map((r) => (
+                      <button
+                        key={r.id}
+                        type="button"
+                        onClick={() => applyRendererMode(r.id)}
+                        className={`rounded-lg border px-2 py-2 text-[11px] font-medium transition ${
+                          rendererMode === r.id
+                            ? "border-[#00b8d4] bg-[#00b8d4]/15 text-[#8ee8f5]"
+                            : "border-[#2b2e38] bg-[#1c1f27] text-[#d1d1d1] hover:border-[#5c5c5c]"
+                        }`}
+                      >
+                        {r.label}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-1.5 text-[10px] text-[#a3a3a3]">
+                    If video shows black or null, choose <strong>Video (HW)</strong> and tap Reload.
+                  </p>
+                </div>
+
                 {/* Connection Details */}
                 <div className="rounded-xl border border-[#2b2e38] bg-[#1c1f27] p-3 space-y-2">
                   <div className="flex items-center justify-between">
@@ -1387,8 +1522,8 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
             )}
           </div>
 
-          {/* Sticky Footer: Exit Game */}
-          <div className="border-t border-[#2b2e38] p-4">
+          {/* Footer: Exit Game (scrolls smoothly inside aside — never blocks mobile scrolling!) */}
+          <div className="border-t border-[#2b2e38] px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4">
             <button
               type="button"
               onClick={() => setConfirmExitOpen(true)}
