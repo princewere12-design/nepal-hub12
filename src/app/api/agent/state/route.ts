@@ -76,21 +76,17 @@ export async function GET(request: NextRequest) {
       // Keep legacy agent endpoint rock-solid even before v2 migration runs
     }
 
-    // Update heartbeat and live PC status
+    // Update ONLY heartbeat and live PC status — never overwrite stream_url or qr_image_url
+    // (avoids clobbering a freshly synced tunnel URL during PC boot or admin updates).
     const hasAnyActive = Boolean(activeSession || v2Active);
     const nextPcStatus = hasAnyActive ? "in_use" : "available";
     await supabase
       .from("system_config")
-      .upsert(
-        {
-          id: 1,
-          stream_url: config.stream_url,
-          qr_image_url: config.qr_image_url,
-          pc_status: nextPcStatus,
-          last_heartbeat_at: nowIso,
-        },
-        { onConflict: "id" }
-      );
+      .update({
+        pc_status: nextPcStatus,
+        last_heartbeat_at: nowIso,
+      })
+      .eq("id", 1);
 
     if (activeSession) {
       const remainingSeconds = getRemainingSeconds(activeSession.end_time, nowMs);

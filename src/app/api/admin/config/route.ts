@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireAdminResponse } from "@/lib/auth";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { isValidHttpsUrl, isValidImageUrl } from "@/lib/session-utils";
+import { isMissingRelationError } from "@/lib/bookings";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -55,6 +56,21 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (error) throw error;
+
+    // Keep Rig-01 in gaming_pcs synced with system_config.stream_url
+    if (parsed.data.stream_url) {
+      try {
+        const { error: pcErr } = await supabase
+          .from("gaming_pcs")
+          .update({ stream_url: parsed.data.stream_url.replace(/\/$/, "") })
+          .eq("pc_name", "Rig-01");
+        if (pcErr && !isMissingRelationError(pcErr)) {
+          console.warn("gaming_pcs stream_url sync warning:", pcErr.message);
+        }
+      } catch {
+        // ignore before v2 migration
+      }
+    }
 
     return NextResponse.json({ ok: true, config: data });
   } catch (error) {
