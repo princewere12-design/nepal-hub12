@@ -67,7 +67,7 @@
 
   let settings = loadSettings();
 
-  function applyMoonlightSettings(qualityPreset, rendererMode) {
+  function applyMoonlightSettings(qualityPreset, rendererMode, transportMode) {
     try {
       const raw = localStorage.getItem("mlSettings");
       let current = {};
@@ -108,12 +108,16 @@
       ) {
         next.videoSizeCustom = { width: 1280, height: 720 };
       }
-      if (
-        !next.dataTransport ||
-        !["auto", "webrtc", "websocket"].includes(next.dataTransport)
-      ) {
-        next.dataTransport = "auto";
+
+      // CRITICAL FIX for "ICE candidate" stall / "video stream: null" over
+      // Cloudflare Tunnel (trycloudflare.com only proxies TCP/HTTPS/WSS, NOT UDP WebRTC!).
+      // Default to "websocket" so streams connect reliably everywhere with zero ICE hangs.
+      if (transportMode && ["websocket", "auto", "webrtc"].includes(transportMode)) {
+        next.dataTransport = transportMode;
+      } else if (!next.dataTransport || next.dataTransport === "auto") {
+        next.dataTransport = "websocket";
       }
+
       if (typeof next.hdr !== "boolean") next.hdr = false;
       if (typeof next.forceVideoElementRenderer !== "boolean") {
         next.forceVideoElementRenderer = false;
@@ -145,7 +149,7 @@
         next.hdr = false;
       }
 
-      if (rendererMode === "video") {
+      if (rendererMode === "video" && next.dataTransport !== "websocket") {
         next.forceVideoElementRenderer = true;
         next.canvasRenderer = false;
         next.videoCodec = "h264";
@@ -153,7 +157,8 @@
         next.forceVideoElementRenderer = false;
         next.canvasRenderer = true;
         next.videoCodec = "h264";
-      } else if (rendererMode === "auto") {
+      } else if (rendererMode === "auto" || next.dataTransport === "websocket") {
+        // forceVideoElementRenderer is WebRTC-only in moonlight-web; keep false on WebSocket!
         next.forceVideoElementRenderer = false;
         next.canvasRenderer = false;
       }
@@ -166,7 +171,7 @@
     } catch (_) {}
   }
 
-  applyMoonlightSettings(null, null);
+  applyMoonlightSettings(null, null, null);
 
   let physicalGamepadName = null;
   let physicalConnected = false;
@@ -878,11 +883,16 @@
       saveSettings();
       applyVisualSettings();
       notifyParentStatus();
-    } else if (msg.type === "cloudrig:quality" && (msg.preset || msg.renderer)) {
-      applyMoonlightSettings(msg.preset || null, msg.renderer || null);
+    } else if (msg.type === "cloudrig:quality" && (msg.preset || msg.renderer || msg.transport)) {
+      applyMoonlightSettings(msg.preset || null, msg.renderer || null, msg.transport || null);
       try {
         window.parent.postMessage(
-          { type: "cloudrig:quality-applied", preset: msg.preset, renderer: msg.renderer },
+          {
+            type: "cloudrig:quality-applied",
+            preset: msg.preset,
+            renderer: msg.renderer,
+            transport: msg.transport,
+          },
           "*"
         );
       } catch (_) {}

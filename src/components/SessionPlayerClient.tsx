@@ -54,6 +54,7 @@ type ControllerStyle = "moonlight" | "dualsense";
 type ButtonMapping = "standard" | "swap_xo" | "swap_triggers" | "swap_sticks";
 type QualityPreset = "low_latency" | "balanced" | "hd";
 type VideoRendererMode = "auto" | "video" | "canvas";
+type TransportMode = "websocket" | "auto" | "webrtc";
 
 interface ControllerSettings {
   mode: ControllerMode;
@@ -80,6 +81,18 @@ const DEFAULT_CTRL_SETTINGS: ControllerSettings = {
 const CTRL_STORAGE_KEY = "cr_controller_settings_v3";
 const QUALITY_STORAGE_KEY = "cr_stream_quality_v2";
 const RENDERER_STORAGE_KEY = "cr_video_renderer_v1";
+const TRANSPORT_STORAGE_KEY = "cr_transport_mode_v1";
+
+function loadSavedTransport(): TransportMode {
+  if (typeof window === "undefined") return "websocket";
+  try {
+    const raw = window.localStorage.getItem(TRANSPORT_STORAGE_KEY);
+    if (raw === "websocket" || raw === "auto" || raw === "webrtc") return raw;
+  } catch {
+    // ignore
+  }
+  return "websocket";
+}
 
 function loadSavedRenderer(): VideoRendererMode {
   if (typeof window === "undefined") return "auto";
@@ -160,6 +173,7 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
   const [ctrlSettings, setCtrlSettings] = useState<ControllerSettings>(DEFAULT_CTRL_SETTINGS);
   const [qualityPreset, setQualityPreset] = useState<QualityPreset>("balanced");
   const [rendererMode, setRendererMode] = useState<VideoRendererMode>("auto");
+  const [transportMode, setTransportMode] = useState<TransportMode>("websocket");
   const [physicalPadConnected, setPhysicalPadConnected] = useState(false);
   const [physicalPadName, setPhysicalPadName] = useState<string | null>(null);
   const [virtualPadActive, setVirtualPadActive] = useState(false);
@@ -173,6 +187,7 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
     setCtrlSettings(loadSavedControllerSettings());
     setQualityPreset(loadSavedQuality());
     setRendererMode(loadSavedRenderer());
+    setTransportMode(loadSavedTransport());
     const touch =
       "ontouchstart" in window ||
       navigator.maxTouchPoints > 0 ||
@@ -308,6 +323,19 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
         // ignore
       }
       postToStream({ type: "cloudrig:quality", renderer });
+    },
+    [postToStream]
+  );
+
+  const applyTransportMode = useCallback(
+    (transport: TransportMode) => {
+      setTransportMode(transport);
+      try {
+        window.localStorage.setItem(TRANSPORT_STORAGE_KEY, transport);
+      } catch {
+        // ignore
+      }
+      postToStream({ type: "cloudrig:quality", transport });
     },
     [postToStream]
   );
@@ -465,6 +493,19 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
       ? session.stream_url
       : null;
 
+  const effectiveStreamUrl = (() => {
+    if (!activeStreamUrl) return null;
+    try {
+      const u = new URL(activeStreamUrl);
+      if (u.pathname.includes("stream.html")) {
+        u.searchParams.set("dataTransport", transportMode);
+      }
+      return u.toString();
+    } catch {
+      return activeStreamUrl;
+    }
+  })();
+
   useEffect(() => {
     if (activeStreamUrl) {
       void checkStreamHealth();
@@ -489,6 +530,7 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
   const ctrlSettingsRef = useRef(ctrlSettings);
   const qualityPresetRef = useRef(qualityPreset);
   const rendererModeRef = useRef(rendererMode);
+  const transportModeRef = useRef(transportMode);
   useEffect(() => {
     ctrlSettingsRef.current = ctrlSettings;
   }, [ctrlSettings]);
@@ -498,6 +540,9 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
   useEffect(() => {
     rendererModeRef.current = rendererMode;
   }, [rendererMode]);
+  useEffect(() => {
+    transportModeRef.current = transportMode;
+  }, [transportMode]);
 
   useEffect(() => {
     if (!iframeLoaded) return;
@@ -507,6 +552,7 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
         type: "cloudrig:quality",
         preset: qualityPresetRef.current,
         renderer: rendererModeRef.current,
+        transport: transportModeRef.current,
       });
       postToStream({ type: "cloudrig:ping" });
     }, 600);
@@ -905,8 +951,8 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
         {streamState === "ready" && !frameBlocked && (
           <iframe
             ref={iframeRef}
-            key={`${session.session_token}-${iframeKey}`}
-            src={session.stream_url}
+            key={`${session.session_token}-${iframeKey}-${transportMode}`}
+            src={effectiveStreamUrl || session.stream_url}
             title="CloudRig Live PS5 Stream"
             allow="autoplay; fullscreen; gamepad; clipboard-read; clipboard-write"
             allowFullScreen
@@ -1420,6 +1466,38 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
                   </div>
                   <p className="mt-2 text-[10px] text-[#a3a3a3]">
                     Tap Reload Stream below to apply a new resolution/bitrate.
+                  </p>
+                </div>
+
+                {/* Connection Transport (Fixes ICE candidate / null stream over Cloudflare Tunnel!) */}
+                <div>
+                  <label className="mb-1.5 block text-[11px] font-medium text-[#d1d1d1]">
+                    Connection Mode
+                  </label>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(
+                      [
+                        { id: "websocket", label: "WebSocket" },
+                        { id: "auto", label: "Auto" },
+                        { id: "webrtc", label: "WebRTC" },
+                      ] as const
+                    ).map((tr) => (
+                      <button
+                        key={tr.id}
+                        type="button"
+                        onClick={() => applyTransportMode(tr.id)}
+                        className={`rounded-lg border px-2 py-2 text-[11px] font-medium transition ${
+                          transportMode === tr.id
+                            ? "border-[#00b8d4] bg-[#00b8d4]/15 text-[#8ee8f5]"
+                            : "border-[#2b2e38] bg-[#1c1f27] text-[#d1d1d1] hover:border-[#5c5c5c]"
+                        }`}
+                      >
+                        {tr.label}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-1.5 text-[10px] text-[#a3a3a3]">
+                    <strong>WebSocket</strong> bypasses ICE/UDP errors on mobile networks &amp; Cloudflare Tunnel. Tap Reload after switching.
                   </p>
                 </div>
 
