@@ -56,6 +56,8 @@ type QualityPreset = "low_latency" | "balanced" | "hd";
 type VideoRendererMode = "auto" | "video" | "canvas";
 type TransportMode = "websocket" | "auto" | "webrtc";
 type VideoFitMode = "fit" | "fill" | "stretch";
+type StreamFps = 60 | 120;
+type StreamCodec = "h264" | "h265";
 
 interface ControllerSettings {
   mode: ControllerMode;
@@ -82,8 +84,32 @@ const DEFAULT_CTRL_SETTINGS: ControllerSettings = {
 const CTRL_STORAGE_KEY = "cr_controller_settings_v3";
 const QUALITY_STORAGE_KEY = "cr_stream_quality_v3";
 const RENDERER_STORAGE_KEY = "cr_video_renderer_v2";
-const TRANSPORT_STORAGE_KEY = "cr_transport_mode_v2";
+const TRANSPORT_STORAGE_KEY = "cr_transport_mode_v3";
 const FIT_STORAGE_KEY = "cr_video_fit_v1";
+const FPS_STORAGE_KEY = "cr_stream_fps_v1";
+const CODEC_STORAGE_KEY = "cr_stream_codec_v1";
+
+function loadSavedFps(): StreamFps {
+  if (typeof window === "undefined") return 60;
+  try {
+    const raw = window.localStorage.getItem(FPS_STORAGE_KEY);
+    if (raw === "120") return 120;
+  } catch {
+    // ignore
+  }
+  return 60;
+}
+
+function loadSavedCodec(): StreamCodec {
+  if (typeof window === "undefined") return "h264";
+  try {
+    const raw = window.localStorage.getItem(CODEC_STORAGE_KEY);
+    if (raw === "h265") return "h265";
+  } catch {
+    // ignore
+  }
+  return "h264";
+}
 
 function loadSavedFit(): VideoFitMode {
   if (typeof window === "undefined") return "fit";
@@ -111,17 +137,16 @@ function hasMediaSource(): boolean {
 }
 
 function loadSavedTransport(): TransportMode {
-  if (typeof window === "undefined") return "websocket";
+  if (typeof window === "undefined") return "auto";
   try {
     const raw = window.localStorage.getItem(TRANSPORT_STORAGE_KEY);
     if (raw === "websocket" || raw === "auto" || raw === "webrtc") return raw;
   } catch {
     // ignore
   }
-  // Apple WebKit (iPhone Chrome & Safari) lacks MediaSource; moonlight-web's
-  // WebSocket pipeline returns "video stream: null" without ManagedMediaSource.
-  // Default iOS / non-MSE browsers to WebRTC + native <video> hardware decode.
-  return isIOSDevice() || !hasMediaSource() ? "webrtc" : "websocket";
+  // Apple WebKit (iPhone Chrome & Safari) lacks MediaSource; force WebRTC + native <video>.
+  // Desktop & Android default to "auto" (low-latency WebRTC UDP first, WebSocket fallback).
+  return isIOSDevice() || !hasMediaSource() ? "webrtc" : "auto";
 }
 
 function loadSavedRenderer(): VideoRendererMode {
@@ -204,8 +229,10 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
   const [ctrlSettings, setCtrlSettings] = useState<ControllerSettings>(DEFAULT_CTRL_SETTINGS);
   const [qualityPreset, setQualityPreset] = useState<QualityPreset>("balanced");
   const [rendererMode, setRendererMode] = useState<VideoRendererMode>("auto");
-  const [transportMode, setTransportMode] = useState<TransportMode>("websocket");
+  const [transportMode, setTransportMode] = useState<TransportMode>("auto");
   const [videoFit, setVideoFit] = useState<VideoFitMode>("fit");
+  const [streamFps, setStreamFps] = useState<StreamFps>(60);
+  const [streamCodec, setStreamCodec] = useState<StreamCodec>("h264");
   const [physicalPadConnected, setPhysicalPadConnected] = useState(false);
   const [physicalPadName, setPhysicalPadName] = useState<string | null>(null);
   const [virtualPadActive, setVirtualPadActive] = useState(false);
@@ -221,6 +248,8 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
     setRendererMode(loadSavedRenderer());
     setTransportMode(loadSavedTransport());
     setVideoFit(loadSavedFit());
+    setStreamFps(loadSavedFps());
+    setStreamCodec(loadSavedCodec());
     const touch =
       "ontouchstart" in window ||
       navigator.maxTouchPoints > 0 ||
@@ -387,6 +416,32 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
     [postToStream]
   );
 
+  const applyStreamFps = useCallback(
+    (fps: StreamFps) => {
+      setStreamFps(fps);
+      try {
+        window.localStorage.setItem(FPS_STORAGE_KEY, String(fps));
+      } catch {
+        // ignore
+      }
+      postToStream({ type: "cloudrig:quality", fps });
+    },
+    [postToStream]
+  );
+
+  const applyStreamCodec = useCallback(
+    (codec: StreamCodec) => {
+      setStreamCodec(codec);
+      try {
+        window.localStorage.setItem(CODEC_STORAGE_KEY, codec);
+      } catch {
+        // ignore
+      }
+      postToStream({ type: "cloudrig:quality", codec });
+    },
+    [postToStream]
+  );
+
   const fetchSession = useCallback(async () => {
     try {
       const res = await fetch(`/api/sessions/${encodeURIComponent(token)}`, {
@@ -549,6 +604,8 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
         u.searchParams.set("quality", qualityPreset);
         u.searchParams.set("renderer", rendererMode);
         u.searchParams.set("fit", videoFit);
+        u.searchParams.set("fps", String(streamFps));
+        u.searchParams.set("codec", streamCodec);
       }
       return u.toString();
     } catch {
@@ -582,9 +639,17 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
   const rendererModeRef = useRef(rendererMode);
   const transportModeRef = useRef(transportMode);
   const videoFitRef = useRef(videoFit);
+  const streamFpsRef = useRef(streamFps);
+  const streamCodecRef = useRef(streamCodec);
   useEffect(() => {
     videoFitRef.current = videoFit;
   }, [videoFit]);
+  useEffect(() => {
+    streamFpsRef.current = streamFps;
+  }, [streamFps]);
+  useEffect(() => {
+    streamCodecRef.current = streamCodec;
+  }, [streamCodec]);
   useEffect(() => {
     ctrlSettingsRef.current = ctrlSettings;
   }, [ctrlSettings]);
@@ -607,6 +672,8 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
         preset: qualityPresetRef.current,
         renderer: rendererModeRef.current,
         transport: transportModeRef.current,
+        fps: streamFpsRef.current,
+        codec: streamCodecRef.current,
       });
       postToStream({ type: "cloudrig:fit", mode: videoFitRef.current });
       postToStream({ type: "cloudrig:ping" });
@@ -1538,18 +1605,18 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
                       [
                         {
                           id: "low_latency",
-                          title: "Low Latency (Mobile Data)",
-                          desc: "720p · 60 FPS · 6 Mbps · H.264",
+                          title: "Low Latency (4G / Mobile)",
+                          desc: "720p · 60 FPS · 5 Mbps · Fastest response",
                         },
                         {
                           id: "balanced",
-                          title: "Balanced (Wi-Fi — Recommended)",
-                          desc: "1080p · 60 FPS · 12 Mbps · H.264",
+                          title: "Balanced (Smooth — Recommended)",
+                          desc: "1080p · 60 FPS · 10 Mbps · Zero stutter",
                         },
                         {
                           id: "hd",
-                          title: "HD Quality (Moonlight Quality)",
-                          desc: "1080p · 60 FPS · 20 Mbps · H.264",
+                          title: "HD Quality (Wi-Fi / WebRTC)",
+                          desc: "1080p · 60 FPS · 18 Mbps · Sharpest",
                         },
                       ] as const
                     ).map((q) => (
@@ -1575,7 +1642,61 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
                   </p>
                 </div>
 
-                {/* Connection Transport (Fixes ICE candidate / null stream over Cloudflare Tunnel!) */}
+                {/* Frame Rate & Video Codec (Lower Latency & Smoother Motion) */}
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="mb-1.5 block text-[11px] font-medium text-[#d1d1d1]">
+                      Frame Rate
+                    </label>
+                    <div className="grid grid-cols-2 gap-1">
+                      {([60, 120] as const).map((fpsVal) => (
+                        <button
+                          key={fpsVal}
+                          type="button"
+                          onClick={() => applyStreamFps(fpsVal)}
+                          className={`rounded-lg border px-2 py-2 text-[11px] font-medium transition ${
+                            streamFps === fpsVal
+                              ? "border-[#00b8d4] bg-[#00b8d4]/15 text-[#8ee8f5]"
+                              : "border-[#2b2e38] bg-[#1c1f27] text-[#d1d1d1] hover:border-[#5c5c5c]"
+                          }`}
+                        >
+                          {fpsVal} FPS
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-[11px] font-medium text-[#d1d1d1]">
+                      Video Codec
+                    </label>
+                    <div className="grid grid-cols-2 gap-1">
+                      {(
+                        [
+                          { id: "h264", label: "H.264" },
+                          { id: "h265", label: "H.265" },
+                        ] as const
+                      ).map((c) => (
+                        <button
+                          key={c.id}
+                          type="button"
+                          onClick={() => applyStreamCodec(c.id)}
+                          className={`rounded-lg border px-2 py-2 text-[11px] font-medium transition ${
+                            streamCodec === c.id
+                              ? "border-[#00b8d4] bg-[#00b8d4]/15 text-[#8ee8f5]"
+                              : "border-[#2b2e38] bg-[#1c1f27] text-[#d1d1d1] hover:border-[#5c5c5c]"
+                          }`}
+                        >
+                          {c.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+                <p className="-mt-2 text-[10px] text-[#a3a3a3]">
+                  <strong>120 FPS</strong> halves frame delay on 120 Hz phones. <strong>H.265</strong> looks sharper at lower bandwidth on supported Android/Desktop. Tap Reload to apply.
+                </p>
+
+                {/* Connection Transport */}
                 <div>
                   <label className="mb-1.5 block text-[11px] font-medium text-[#d1d1d1]">
                     Connection Mode
@@ -1603,7 +1724,7 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
                     ))}
                   </div>
                   <p className="mt-1.5 text-[10px] leading-relaxed text-[#a3a3a3]">
-                    <strong>iPhone (Safari &amp; Chrome)</strong> automatically uses <strong>WebRTC + Video (HW)</strong> because Apple WebKit requires native video decoding. Desktop &amp; Android default to <strong>WebSocket</strong> over Cloudflare Tunnel. For Moonlight + Tailscale UDP quality on remote 4G/5G &amp; iPhone, configure a TURN server in <code className="font-mono">moonlight-web</code> (<code className="font-mono">server/config.json</code>). Tap Reload after switching.
+                    <strong>Auto</strong> tries ultra-low-latency <strong>WebRTC UDP</strong> first and falls back to WebSocket automatically if UDP is blocked. <strong>iPhone (Safari &amp; Chrome)</strong> uses WebRTC + Video (HW). Tap Reload after switching.
                   </p>
                 </div>
 

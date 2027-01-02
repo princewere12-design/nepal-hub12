@@ -24,6 +24,14 @@ body.stream #input {
   background: transparent !important;
 }
 
+/* Force GPU hardware compositing for lowest-latency frame pacing */
+body.stream video.video-stream,
+body.stream canvas.video-stream {
+  will-change: transform;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
 /* ===================================================================== */
 /* SCREEN SCALE MODE (Fit / Fill / Stretch — removes side black bars!)   */
 /* ===================================================================== */
