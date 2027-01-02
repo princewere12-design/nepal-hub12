@@ -197,7 +197,8 @@ body.stream #input {
 /* ===================================================================== */
 .cr-vc-stick-wrap-left {
   bottom: max(10px, env(safe-area-inset-bottom));
-  left: max(8px, env(safe-area-inset-left));
+  left: max(10px, env(safe-area-inset-left));
+  z-index: 5;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -208,22 +209,24 @@ body.stream #input {
 
 .cr-vc-stick-wrap-right {
   bottom: max(10px, env(safe-area-inset-bottom));
-  right: max(150px, calc(env(safe-area-inset-right) + 144px));
+  right: max(172px, calc(env(safe-area-inset-right) + 166px));
+  z-index: 5;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  transform-origin: bottom center;
+  transform-origin: bottom right;
   transform: scale(var(--cr-vc-scale));
 }
 
-/* Invisible outer touch halo so thumbs never miss or slip off */
+/* Invisible outer touch halo so thumbs never miss without overlapping ABXY/D-Pad */
 .cr-vc-stick-hit {
-  padding: 20px;
+  padding: 12px;
   display: flex;
   align-items: center;
   justify-content: center;
   border-radius: 50%;
+  cursor: pointer;
 }
 
 .cr-vc-stick-base {
@@ -385,24 +388,36 @@ body.stream #input {
 #cr-vc-overlay[data-style="dualsense"] .cr-vc-face-x.pressed   { background: #60a5fa; color: #082f49; border-color: #dbeafe; }
 #cr-vc-overlay[data-style="dualsense"] .cr-vc-face-sq.pressed  { background: #c084fc; color: #2e1065; border-color: #f3e8ff; }
 
-/* Compact mobile landscape tuning */
+/* Compact mobile landscape tuning (zero overlap down to 667x375!) */
 @media (max-height: 460px) and (orientation: landscape) {
-  .cr-vc-stick-hit { padding: 14px; }
-  .cr-vc-stick-base { width: 98px; height: 98px; }
+  .cr-vc-stick-hit { padding: 8px; }
+  .cr-vc-stick-base { width: 96px; height: 96px; }
   .cr-vc-stick-nub { width: 42px; height: 42px; }
   .cr-vc-dpad {
     bottom: max(22px, calc(env(safe-area-inset-bottom) + 14px));
-    left: max(142px, calc(env(safe-area-inset-left) + 136px));
-    grid-template-columns: repeat(3, 32px);
-    grid-template-rows: repeat(3, 32px);
+    left: max(134px, calc(env(safe-area-inset-left) + 128px));
+    grid-template-columns: repeat(3, 30px);
+    grid-template-rows: repeat(3, 30px);
   }
   .cr-vc-stick-wrap-right {
-    right: max(140px, calc(env(safe-area-inset-right) + 134px));
+    right: max(154px, calc(env(safe-area-inset-right) + 148px));
   }
   .cr-vc-abxy {
     bottom: max(18px, calc(env(safe-area-inset-bottom) + 10px));
+    right: max(14px, env(safe-area-inset-right));
     grid-template-columns: repeat(3, 40px);
     grid-template-rows: repeat(3, 40px);
+  }
+  .cr-vc-center {
+    bottom: auto;
+    top: max(12px, env(safe-area-inset-top));
+    gap: 6px;
+  }
+  .cr-vc-meta {
+    min-width: 42px;
+    height: 26px;
+    padding: 0 8px;
+    font-size: 8.5px;
   }
   .cr-vc-shoulder {
     min-width: 58px;
@@ -413,23 +428,23 @@ body.stream #input {
 
 /* Portrait phone layout */
 @media (max-width: 640px) and (orientation: portrait) {
-  .cr-vc-stick-hit { padding: 12px; }
+  .cr-vc-stick-hit { padding: 10px; }
   .cr-vc-stick-base { width: 92px; height: 92px; }
   .cr-vc-stick-nub { width: 40px; height: 40px; }
   .cr-vc-dpad {
-    bottom: max(144px, calc(env(safe-area-inset-bottom) + 136px));
+    bottom: max(168px, calc(env(safe-area-inset-bottom) + 160px));
     left: max(16px, env(safe-area-inset-left));
     grid-template-columns: repeat(3, 30px);
     grid-template-rows: repeat(3, 30px);
   }
   .cr-vc-abxy {
-    bottom: max(140px, calc(env(safe-area-inset-bottom) + 132px));
+    bottom: max(164px, calc(env(safe-area-inset-bottom) + 156px));
     right: max(14px, env(safe-area-inset-right));
     grid-template-columns: repeat(3, 38px);
     grid-template-rows: repeat(3, 38px);
   }
   .cr-vc-stick-wrap-right {
-    bottom: max(12px, env(safe-area-inset-bottom));
+    bottom: max(10px, env(safe-area-inset-bottom));
     right: max(10px, env(safe-area-inset-right));
   }
   .cr-vc-shoulders-right {

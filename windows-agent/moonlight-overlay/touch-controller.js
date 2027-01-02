@@ -1,4 +1,4 @@
-/* CloudRig Built-In On-Screen Controller for moonlight-web (v3.4)
+/* CloudRig Built-In On-Screen Controller for moonlight-web (v3.5)
  * Default: Moonlight Classic (clean translucent monochrome frosted circles
  * matching the official Moonlight Android built-in controller layout).
  * Optional style toggle: PlayStation DualSense symbols (△ ○ ✕ □).
@@ -472,9 +472,9 @@
     } catch (_) {}
   }
 
-  function announceVirtualIfNeeded() {
+  function announceVirtualIfNeeded(forceReannounce) {
     const active = isVirtualActive();
-    if (active && !virtualAnnounced) {
+    if (active && (!virtualAnnounced || forceReannounce)) {
       patchedGetGamepads();
       dispatchGamepadEvent("gamepadconnected");
       virtualAnnounced = true;
@@ -498,17 +498,21 @@
   }
 
   function setRadialAxis(xIdx, yIdx, normX, normY) {
-    const dz = Math.max(0.02, Math.min(0.3, Number(settings.deadzone) || 0.08));
-    const sens = Math.max(0.5, Math.min(1.6, Number(settings.sensitivity) || 1.0));
-    const mag = Math.hypot(normX, normY);
+    const dzRaw = Number(settings.deadzone);
+    const sensRaw = Number(settings.sensitivity);
+    const dz = Number.isFinite(dzRaw) ? Math.max(0.02, Math.min(0.3, dzRaw)) : 0.08;
+    const sens = Number.isFinite(sensRaw) ? Math.max(0.5, Math.min(1.6, sensRaw)) : 1.0;
+    const nx = Number.isFinite(normX) ? normX : 0;
+    const ny = Number.isFinite(normY) ? normY : 0;
+    const mag = Math.hypot(nx, ny);
 
     let fx = 0;
     let fy = 0;
 
     if (mag > dz) {
       const scaled = Math.min(1, ((mag - dz) / (1 - dz)) * sens);
-      const ux = normX / mag;
-      const uy = normY / mag;
+      const ux = nx / mag;
+      const uy = ny / mag;
       fx = Math.max(-1, Math.min(1, ux * scaled));
       fy = Math.max(-1, Math.min(1, uy * scaled));
     }
@@ -568,9 +572,11 @@
       el.classList.remove("pressed");
     });
 
+    // Also ensure button taps re-announce virtual pad if stream.js booted late
     el.addEventListener("touchstart", function (e) {
       e.preventDefault();
       e.stopPropagation();
+      announceVirtualIfNeeded(true);
       for (let i = 0; i < e.changedTouches.length; i++) {
         activeTouches.add(e.changedTouches[i].identifier);
       }
@@ -692,8 +698,8 @@
       }
       if (changed) recompute();
     };
-    window.addEventListener("touchend", endDpad, { passive: false });
-    window.addEventListener("touchcancel", endDpad, { passive: false });
+    window.addEventListener("touchend", endDpad, { passive: false, capture: true });
+    window.addEventListener("touchcancel", endDpad, { passive: false, capture: true });
 
     dpadEl.addEventListener("pointerdown", function (e) {
       if (e.pointerType === "touch") return;
@@ -717,22 +723,37 @@
     });
   }
 
-  // Dynamic floating-friendly Moonlight Analog Stick (zero missed touches, zero 1-2s drops!)
+  // Dynamic floating-friendly Moonlight Analog Stick
+  // Capture-phase window listeners guarantee neither moonlight-web's Ha()
+  // stopPropagation nor adjacent buttons can ever swallow a held joystick drag.
+  function findTouchById(touchList, id) {
+    if (!touchList) return null;
+    for (let i = 0; i < touchList.length; i++) {
+      if (touchList[i].identifier === id) return touchList[i];
+    }
+    return null;
+  }
+
   function bindStick(hitZoneEl, baseEl, nubEl, xAxisIdx, yAxisIdx) {
     let activeTouchId = null;
     let activeMouseId = null;
     let centerX = 0;
     let centerY = 0;
     let maxRadius = 40;
+    let visualScale = 1;
 
     const recalibrate = function (touchX, touchY) {
       const rect = baseEl.getBoundingClientRect();
+      const scaleRaw = Number(settings.scale);
+      visualScale = Number.isFinite(scaleRaw) && scaleRaw > 0.4 ? scaleRaw : 1;
+      const unscaledW = rect.width > 10 ? rect.width / visualScale : 100;
       const baseCx = rect.left + rect.width / 2;
       const baseCy = rect.top + rect.height / 2;
-      maxRadius = Math.max(28, rect.width * 0.40);
+      // Compute travel radius in screen pixels (matches getBoundingClientRect)
+      maxRadius = Math.max(24, (rect.width > 10 ? rect.width : unscaledW) * 0.42);
       // Anchor at true ring center when touching inside the stick so pushing to
-      // the rim gives an instant 100% sprint (-1.0). Only nudge origin if the
-      // thumb started outside the ring inside the generous outer hit halo.
+      // the rim gives an instant 100% (-1.0 / +1.0). Only nudge origin if the
+      // thumb started outside the ring inside the outer hit halo.
       const offX = touchX - baseCx;
       const offY = touchY - baseCy;
       const offDist = Math.hypot(offX, offY);
@@ -746,6 +767,7 @@
     };
 
     const applyClientPoint = function (clientX, clientY) {
+      if (!Number.isFinite(clientX) || !Number.isFinite(clientY)) return;
       const dx = clientX - centerX;
       const dy = clientY - centerY;
       const dist = Math.hypot(dx, dy);
@@ -754,8 +776,12 @@
       const px = dist > 0 ? Math.cos(angle) * clamped : 0;
       const py = dist > 0 ? Math.sin(angle) * clamped : 0;
 
+      // Divide visual CSS translate by current scale so the nub stays directly
+      // under the thumb at 0.75x - 1.35x button sizes.
+      const vx = px / visualScale;
+      const vy = py / visualScale;
       nubEl.style.transform =
-        "translate3d(" + px.toFixed(1) + "px, " + py.toFixed(1) + "px, 0)";
+        "translate3d(" + vx.toFixed(1) + "px, " + vy.toFixed(1) + "px, 0)";
       setRadialAxis(xAxisIdx, yAxisIdx, px / maxRadius, py / maxRadius);
     };
 
@@ -772,6 +798,7 @@
     hitZoneEl.addEventListener("touchstart", function (e) {
       e.preventDefault();
       e.stopPropagation();
+      announceVirtualIfNeeded(true);
       if (activeTouchId !== null) return;
       const t = e.changedTouches[0];
       if (!t) return;
@@ -782,38 +809,36 @@
       tapHaptic(6);
     }, { passive: false });
 
-    window.addEventListener("touchmove", function (e) {
+    const onStickTouchMove = function (e) {
       if (activeTouchId === null) return;
-      for (let i = 0; i < e.changedTouches.length; i++) {
-        const t = e.changedTouches[i];
-        if (t.identifier === activeTouchId) {
-          e.preventDefault();
-          applyClientPoint(t.clientX, t.clientY);
-          return;
-        }
-      }
-    }, { passive: false });
+      const t =
+        findTouchById(e.changedTouches, activeTouchId) ||
+        findTouchById(e.touches, activeTouchId);
+      if (!t) return;
+      if (e.cancelable) e.preventDefault();
+      applyClientPoint(t.clientX, t.clientY);
+    };
+    window.addEventListener("touchmove", onStickTouchMove, { passive: false, capture: true });
 
     const onWindowTouchEnd = function (e) {
       if (activeTouchId === null) return;
-      for (let i = 0; i < e.changedTouches.length; i++) {
-        if (e.changedTouches[i].identifier === activeTouchId) {
-          releaseStick();
-          return;
-        }
+      if (findTouchById(e.changedTouches, activeTouchId)) {
+        releaseStick();
+        return;
       }
-      // Also guard against phantom dropped touches
+      // Guard against phantom dropped touches
       if (e.touches && !touchListContains(e.touches, activeTouchId)) {
         releaseStick();
       }
     };
-    window.addEventListener("touchend", onWindowTouchEnd, { passive: false });
-    window.addEventListener("touchcancel", onWindowTouchEnd, { passive: false });
+    window.addEventListener("touchend", onWindowTouchEnd, { passive: false, capture: true });
+    window.addEventListener("touchcancel", onWindowTouchEnd, { passive: false, capture: true });
 
     hitZoneEl.addEventListener("pointerdown", function (e) {
       if (e.pointerType === "touch" || activeMouseId !== null) return;
       e.preventDefault();
       e.stopPropagation();
+      announceVirtualIfNeeded(true);
       activeMouseId = e.pointerId;
       recalibrate(e.clientX, e.clientY);
       baseEl.classList.add("active");
@@ -822,16 +847,16 @@
 
     window.addEventListener("pointermove", function (e) {
       if (e.pointerType === "touch" || e.pointerId !== activeMouseId) return;
-      e.preventDefault();
+      if (e.cancelable) e.preventDefault();
       applyClientPoint(e.clientX, e.clientY);
-    });
+    }, { passive: false, capture: true });
 
     const onPointerDone = function (e) {
       if (e.pointerType === "touch" || e.pointerId !== activeMouseId) return;
       releaseStick();
     };
-    window.addEventListener("pointerup", onPointerDone);
-    window.addEventListener("pointercancel", onPointerDone);
+    window.addEventListener("pointerup", onPointerDone, { capture: true });
+    window.addEventListener("pointercancel", onPointerDone, { capture: true });
   }
 
   function el(tag, className, text) {
@@ -1146,10 +1171,18 @@
     scanPhysicalGamepads();
     syncVisibility();
 
+    // Re-announce virtual gamepad reliably across slow mobile boot timing
     window.setTimeout(function () {
-      announceVirtualIfNeeded();
+      announceVirtualIfNeeded(false);
       notifyParentStatus();
-    }, 500);
+    }, 150);
+    window.setTimeout(function () {
+      announceVirtualIfNeeded(true);
+      notifyParentStatus();
+    }, 900);
+    window.setTimeout(function () {
+      announceVirtualIfNeeded(true);
+    }, 2200);
   }
 
   if (document.readyState === "loading") {

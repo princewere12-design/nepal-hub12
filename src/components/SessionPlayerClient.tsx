@@ -966,7 +966,7 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
     return (
       <div
         ref={containerRef}
-        className="relative h-[100dvh] w-screen overflow-hidden bg-[#090b0f] select-none"
+        className="relative h-[100dvh] w-screen overflow-hidden overscroll-none bg-[#090b0f] select-none touch-none"
       >
         {/* Direct Game Stream Iframe (NO Moonlight home UI) */}
         {streamState === "ready" && !frameBlocked && (
@@ -985,7 +985,7 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
               setStreamState("error");
               setStreamError("The stream frame failed to load.");
             }}
-            className={`h-full w-full border-0 bg-[#090b0f] transition-opacity duration-300 ${
+            className={`h-full w-full touch-none border-0 bg-[#090b0f] transition-opacity duration-300 ${
               iframeLoaded && !showErrorOverlay ? "opacity-100" : "opacity-0"
             }`}
           />
