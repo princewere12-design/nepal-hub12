@@ -24,6 +24,180 @@ body.stream #input {
   background: transparent !important;
 }
 
+/* Hide moonlight-web's raw technical connection log modal ("Waiting for Web Socket...") */
+body.stream #modal-overlay:has(.modal-video-connect) {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  visibility: hidden !important;
+}
+body.stream .modal-video-connect,
+body.stream .modal-video-connect-debug,
+body.stream #notification-list {
+  display: none !important;
+}
+
+/* ===================================================================== */
+/* YOUTUBE-STYLE STREAM LOADING / SKELETON SCREEN                        */
+/* Shown while connecting/buffering; fades out on first live video frame */
+/* ===================================================================== */
+#cr-stream-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 99995;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #0b0d12;
+  overflow: hidden;
+  transition: opacity 0.35s ease, visibility 0.35s ease;
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#cr-stream-loader.cr-loader-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Subtle top indeterminate progress bar (YouTube style) */
+.cr-loader-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.cr-loader-bar::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  width: 38%;
+  background: #00b8d4;
+  border-radius: 9999px;
+  animation: cr-bar-slide 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* Fullscreen ambient skeleton shimmer */
+.cr-loader-shimmer {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    #0b0d12 20%,
+    #141822 45%,
+    #19202e 50%,
+    #141822 55%,
+    #0b0d12 80%
+  );
+  background-size: 220% 100%;
+  animation: cr-shimmer 1.8s ease-in-out infinite;
+  opacity: 0.75;
+}
+
+.cr-loader-center {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 24px;
+  text-align: center;
+}
+
+.cr-loader-spinner {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.12);
+  border-top-color: #00b8d4;
+  animation: cr-spin 0.8s linear infinite;
+}
+
+.cr-loader-title {
+  color: #f1f5f9;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.cr-loader-sub {
+  color: #8b95a5;
+  font-size: 12.5px;
+  max-width: 260px;
+  line-height: 1.45;
+}
+
+/* Subtle YouTube-like skeleton ghost bars under spinner */
+.cr-loader-bars {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+.cr-loader-ghost {
+  height: 8px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.08);
+  animation: cr-pulse 1.4s ease-in-out infinite;
+}
+.cr-loader-ghost.w1 { width: 150px; }
+.cr-loader-ghost.w2 { width: 96px; animation-delay: 0.2s; }
+
+.cr-loader-retry {
+  display: none;
+  margin-top: 6px;
+  height: 38px;
+  padding: 0 20px;
+  border-radius: 9999px;
+  border: 1px solid rgba(0, 184, 212, 0.55);
+  background: #00b8d4;
+  color: #061418;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#cr-stream-loader.cr-loader-error .cr-loader-spinner,
+#cr-stream-loader.cr-loader-error .cr-loader-bars,
+#cr-stream-loader.cr-loader-error .cr-loader-bar {
+  display: none;
+}
+
+#cr-stream-loader.cr-loader-error .cr-loader-retry {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@keyframes cr-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes cr-shimmer {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+
+@keyframes cr-bar-slide {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(370%); }
+}
+
+@keyframes cr-pulse {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 0.85; }
+}
+
 #cr-vc-toggle-bar {
   position: fixed;
   top: max(10px, env(safe-area-inset-top));

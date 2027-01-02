@@ -1,4 +1,4 @@
-/* CloudRig Built-In On-Screen Controller for moonlight-web (v3.5)
+/* CloudRig Built-In On-Screen Controller for moonlight-web (v3.6)
  * Default: Moonlight Classic (clean translucent monochrome frosted circles
  * matching the official Moonlight Android built-in controller layout).
  * Optional style toggle: PlayStation DualSense symbols (△ ○ ✕ □).
@@ -878,7 +878,135 @@
 
   let overlayEl = null;
   let toggleBarEl = null;
+  let loaderEl = null;
   let refs = {};
+
+  // YouTube-style dark shimmer skeleton loader that hides moonlight-web's
+  // technical connection logs ("Waiting for Web Socket to open", ICE, etc.)
+  // and fades out automatically once live video starts rendering.
+  function buildStreamLoader() {
+    if (document.getElementById("cr-stream-loader")) return;
+    loaderEl = el("div");
+    loaderEl.id = "cr-stream-loader";
+    loaderEl.setAttribute("role", "status");
+    loaderEl.setAttribute("aria-live", "polite");
+
+    const topBar = el("div", "cr-loader-bar");
+    const shimmer = el("div", "cr-loader-shimmer");
+    const center = el("div", "cr-loader-center");
+    const spinner = el("div", "cr-loader-spinner");
+    const title = el("div", "cr-loader-title", "Starting your game...");
+    const sub = el("div", "cr-loader-sub", "Preparing low-latency stream");
+    const bars = el("div", "cr-loader-bars");
+    bars.append(el("div", "cr-loader-ghost w1"), el("div", "cr-loader-ghost w2"));
+
+    const retryBtn = el("button", "cr-loader-retry", "Retry");
+    retryBtn.type = "button";
+    retryBtn.addEventListener("click", function () {
+      window.location.reload();
+    });
+
+    center.append(spinner, title, sub, bars, retryBtn);
+    loaderEl.append(topBar, shimmer, center);
+    document.body.appendChild(loaderEl);
+
+    const startedAt = Date.now();
+    let streamReady = false;
+    let pollTimer = null;
+    let observer = null;
+
+    const hasLiveMedia = function () {
+      try {
+        const video = document.querySelector("video.video-stream, #root video");
+        if (video && video.readyState >= 2 && video.videoWidth > 0) return true;
+        const modal = document.getElementById("modal-overlay");
+        const modalClosed = modal && modal.classList.contains("modal-disabled");
+        const mediaEl = document.querySelector("video.video-stream, canvas.video-stream");
+        if (modalClosed && mediaEl && mediaEl.getBoundingClientRect().width > 50) return true;
+      } catch (_) {}
+      return false;
+    };
+
+    const hasFatalError = function () {
+      try {
+        const connectModal = document.querySelector(".modal-video-connect");
+        if (!connectModal) return false;
+        const p = connectModal.querySelector("p");
+        const text = String((p && p.textContent) || "").toLowerCase();
+        if (!text) return false;
+        return (
+          text.includes("failed") ||
+          text.includes("error") ||
+          text.includes("unable") ||
+          text.includes("unreachable") ||
+          text.includes("closed") ||
+          text.includes("disconnect") ||
+          text.includes("null")
+        );
+      } catch (_) {}
+      return false;
+    };
+
+    const markReady = function () {
+      if (streamReady) return;
+      streamReady = true;
+      loaderEl.classList.remove("cr-loader-error");
+      loaderEl.classList.add("cr-loader-hidden");
+      if (pollTimer) {
+        window.clearInterval(pollTimer);
+        pollTimer = null;
+      }
+      if (observer) {
+        observer.disconnect();
+        observer = null;
+      }
+      try {
+        if (IS_EMBEDDED) {
+          window.parent.postMessage({ type: "cloudrig:stream-live" }, "*");
+        }
+      } catch (_) {}
+    };
+
+    const checkState = function () {
+      if (streamReady || !loaderEl) return;
+      if (hasLiveMedia()) {
+        markReady();
+        return;
+      }
+      const elapsed = Date.now() - startedAt;
+      if (hasFatalError() && elapsed > 1500) {
+        loaderEl.classList.add("cr-loader-error");
+        title.textContent = "Couldn't connect";
+        sub.textContent = "Tap Retry to reconnect your game stream.";
+        return;
+      }
+      if (elapsed > 22000) {
+        loaderEl.classList.add("cr-loader-error");
+        title.textContent = "Taking longer than usual";
+        sub.textContent = "Check your connection and tap Retry.";
+        return;
+      }
+      if (elapsed > 4500) {
+        title.textContent = "Almost ready...";
+        sub.textContent = "Connecting to your game screen";
+      }
+    };
+
+    if (typeof MutationObserver === "function") {
+      try {
+        observer = new MutationObserver(checkState);
+        observer.observe(document.body, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ["class"],
+        });
+      } catch (_) {}
+    }
+
+    pollTimer = window.setInterval(checkState, 250);
+    window.setTimeout(checkState, 100);
+  }
 
   function applyStyleLabels() {
     if (!overlayEl || !refs.l2) return;
@@ -1114,6 +1242,7 @@
 
     overlayEl.append(shLeft, shRight, lsWrap, dpad, rsWrap, face, center);
     document.body.appendChild(overlayEl);
+    buildStreamLoader();
 
     // Standalone toggle only when opened outside CloudRig's iframe
     if (!IS_EMBEDDED) {

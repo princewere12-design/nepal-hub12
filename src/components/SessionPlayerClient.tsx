@@ -1025,22 +1025,29 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
           </div>
         )}
 
-        {/* Connecting Overlay */}
+        {/* YouTube-style Shimmer Skeleton Loading Screen */}
         {showConnectingOverlay && !showRotatePrompt && (
-          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#0d1016] px-6 text-center">
-            <div className="w-full max-w-sm rounded-3xl border border-[#333333] bg-[#171717] p-7">
-              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-[#00b8d4] text-[#061418]">
-                <Gamepad2 className="h-8 w-8" />
+          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center overflow-hidden bg-[#0b0d12] px-6 text-center">
+            {/* Top indeterminate cyan progress bar */}
+            <div className="absolute left-0 right-0 top-0 h-[3px] overflow-hidden bg-white/10">
+              <div className="h-full w-2/5 animate-pulse rounded-full bg-[#00b8d4]" />
+            </div>
+            {/* Ambient dark skeleton shimmer */}
+            <div className="pointer-events-none absolute inset-0 animate-pulse bg-[#11151f]/60" />
+
+            <div className="relative z-10 flex flex-col items-center gap-4">
+              <div className="h-11 w-11 animate-spin rounded-full border-[3px] border-white/15 border-t-[#00b8d4]" />
+              <div>
+                <h2 className="font-display text-lg font-medium text-white">
+                  Starting your game...
+                </h2>
+                <p className="mt-1 text-xs text-[#8b95a5]">
+                  Preparing low-latency stream
+                </p>
               </div>
-              <h2 className="mt-5 font-display text-xl font-medium text-white">
-                Launching game directly...
-              </h2>
-              <p className="mt-2 text-xs leading-relaxed text-[#a3a3a3]">
-                Connecting to your assigned console in low-latency mode.
-              </p>
-              <div className="mt-5 inline-flex items-center gap-2 rounded-full border border-[#333333] bg-[#1c1c1c] px-3.5 py-1.5 font-mono text-xs text-[#8ee8f5]">
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                {formatCountdownMMSS(remainingSeconds)} remaining
+              <div className="flex flex-col items-center gap-2">
+                <div className="h-2 w-36 animate-pulse rounded-full bg-white/10" />
+                <div className="h-2 w-24 animate-pulse rounded-full bg-white/10" />
               </div>
             </div>
           </div>
