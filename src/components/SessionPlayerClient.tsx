@@ -79,9 +79,23 @@ const DEFAULT_CTRL_SETTINGS: ControllerSettings = {
 };
 
 const CTRL_STORAGE_KEY = "cr_controller_settings_v3";
-const QUALITY_STORAGE_KEY = "cr_stream_quality_v2";
-const RENDERER_STORAGE_KEY = "cr_video_renderer_v1";
-const TRANSPORT_STORAGE_KEY = "cr_transport_mode_v1";
+const QUALITY_STORAGE_KEY = "cr_stream_quality_v3";
+const RENDERER_STORAGE_KEY = "cr_video_renderer_v2";
+const TRANSPORT_STORAGE_KEY = "cr_transport_mode_v2";
+
+function isIOSDevice(): boolean {
+  if (typeof window === "undefined") return false;
+  const ua = navigator.userAgent || "";
+  return (
+    /iPhone|iPad|iPod/i.test(ua) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
+  );
+}
+
+function hasMediaSource(): boolean {
+  if (typeof window === "undefined") return true;
+  return typeof (window as Window & { MediaSource?: unknown }).MediaSource === "function";
+}
 
 function loadSavedTransport(): TransportMode {
   if (typeof window === "undefined") return "websocket";
@@ -91,7 +105,10 @@ function loadSavedTransport(): TransportMode {
   } catch {
     // ignore
   }
-  return "websocket";
+  // Apple WebKit (iPhone Chrome & Safari) lacks MediaSource; moonlight-web's
+  // WebSocket pipeline returns "video stream: null" without ManagedMediaSource.
+  // Default iOS / non-MSE browsers to WebRTC + native <video> hardware decode.
+  return isIOSDevice() || !hasMediaSource() ? "webrtc" : "websocket";
 }
 
 function loadSavedRenderer(): VideoRendererMode {
@@ -102,7 +119,7 @@ function loadSavedRenderer(): VideoRendererMode {
   } catch {
     // ignore storage errors
   }
-  return "auto";
+  return isIOSDevice() || !hasMediaSource() ? "video" : "auto";
 }
 
 function loadSavedControllerSettings(): ControllerSettings {
@@ -166,6 +183,7 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
 
   // Mobile portrait / landscape detection
   const [isTouchDevice, setIsTouchDevice] = useState(false);
+  const [isIOSClient, setIsIOSClient] = useState(false);
   const [isPortrait, setIsPortrait] = useState(false);
   const [allowPortraitOverride, setAllowPortraitOverride] = useState(false);
 
@@ -193,6 +211,7 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
       navigator.maxTouchPoints > 0 ||
       window.matchMedia("(pointer: coarse)").matches;
     setIsTouchDevice(touch);
+    setIsIOSClient(isIOSDevice() || !hasMediaSource());
   }, []);
 
   // Show compact timer pill for exactly 5 seconds, then smoothly tuck it inside the arrow menu
@@ -499,6 +518,8 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
       const u = new URL(activeStreamUrl);
       if (u.pathname.includes("stream.html")) {
         u.searchParams.set("dataTransport", transportMode);
+        u.searchParams.set("quality", qualityPreset);
+        u.searchParams.set("renderer", rendererMode);
       }
       return u.toString();
     } catch {
@@ -1047,6 +1068,14 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
                 {streamError ||
                   "The host console stream is temporarily unreachable. Tap Retry to reconnect automatically."}
               </p>
+              {isIOSClient && transportMode === "webrtc" && (
+                <p className="mt-3 rounded-xl border border-[#00b8d4]/30 bg-[#00b8d4]/10 px-3 py-2 text-xs leading-relaxed text-[#8ee8f5]">
+                  iPhone Safari &amp; Chrome require WebRTC UDP video. Connect on
+                  the same Wi-Fi/Tailscale, or add a TURN server in{" "}
+                  <code className="font-mono text-[11px]">server/config.json</code>{" "}
+                  for remote 4G/5G play.
+                </p>
+              )}
               <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
                 <button
                   type="button"
@@ -1433,17 +1462,17 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
                         {
                           id: "low_latency",
                           title: "Low Latency (Mobile Data)",
-                          desc: "720p · 60 FPS · 4.5 Mbps · H.264",
+                          desc: "720p · 60 FPS · 6 Mbps · H.264",
                         },
                         {
                           id: "balanced",
                           title: "Balanced (Wi-Fi — Recommended)",
-                          desc: "720p · 60 FPS · 8 Mbps · H.264",
+                          desc: "1080p · 60 FPS · 12 Mbps · H.264",
                         },
                         {
                           id: "hd",
-                          title: "HD Quality (Fast 5 GHz Wi-Fi)",
-                          desc: "1080p · 60 FPS · 14 Mbps · H.264",
+                          title: "HD Quality (Moonlight Quality)",
+                          desc: "1080p · 60 FPS · 20 Mbps · H.264",
                         },
                       ] as const
                     ).map((q) => (
@@ -1496,8 +1525,8 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
                       </button>
                     ))}
                   </div>
-                  <p className="mt-1.5 text-[10px] text-[#a3a3a3]">
-                    <strong>WebSocket</strong> bypasses ICE/UDP errors on mobile networks &amp; Cloudflare Tunnel. Tap Reload after switching.
+                  <p className="mt-1.5 text-[10px] leading-relaxed text-[#a3a3a3]">
+                    <strong>iPhone (Safari &amp; Chrome)</strong> automatically uses <strong>WebRTC + Video (HW)</strong> because Apple WebKit requires native video decoding. Desktop &amp; Android default to <strong>WebSocket</strong> over Cloudflare Tunnel. For Moonlight + Tailscale UDP quality on remote 4G/5G &amp; iPhone, configure a TURN server in <code className="font-mono">moonlight-web</code> (<code className="font-mono">server/config.json</code>). Tap Reload after switching.
                   </p>
                 </div>
 

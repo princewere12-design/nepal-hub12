@@ -1,0 +1,65 @@
+{
+  "data_storage": {
+    "type": "json",
+    "path": "server/data.json",
+    "session_expiration_check_interval": {
+      "secs": 300,
+      "nanos": 0
+    }
+  },
+  "webrtc": {
+    "ice_servers": [
+      {
+        "urls": [
+          "stun:stun.l.google.com:19302",
+          "stun:stun1.l.google.com:3478"
+        ],
+        "username": "",
+        "credential": ""
+      },
+      {
+        "urls": [
+          "turn:REPLACE_WITH_TURN_HOST:3478?transport=udp",
+          "turn:REPLACE_WITH_TURN_HOST:3478?transport=tcp",
+          "turns:REPLACE_WITH_TURN_HOST:443?transport=tcp"
+        ],
+        "username": "REPLACE_WITH_TURN_USERNAME",
+        "credential": "REPLACE_WITH_TURN_CREDENTIAL"
+      }
+    ],
+    "ice_server_script": null,
+    "port_range": {
+      "min": 50700,
+      "max": 50750
+    },
+    "nat_1to1": {
+      "ips": [
+        "49.244.128.187"
+      ],
+      "ice_candidate_type": "host"
+    },
+    "include_loopback_candidates": true
+  },
+  "web_server": {
+    "bind_address": "0.0.0.0:8080",
+    "certificate": null,
+    "url_path_prefix": "",
+    "session_cookie_secure": false,
+    "session_cookie_expiration": {
+      "secs": 86400,
+      "nanos": 0
+    },
+    "first_login_create_admin": true,
+    "first_login_assign_global_hosts": true,
+    "forwarded_header": null
+  },
+  "moonlight": {
+    "default_http_port": 47989,
+    "pair_device_name": "roth"
+  },
+  "log": {
+    "level_filter": "INFO",
+    "file_path": null,
+    "dev_venator": false
+  }
+}

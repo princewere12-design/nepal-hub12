@@ -1,4 +1,4 @@
-/* CloudRig Built-In On-Screen Controller for moonlight-web (v3.0)
+/* CloudRig Built-In On-Screen Controller for moonlight-web (v3.4)
  * Default: Moonlight Classic (clean translucent monochrome frosted circles
  * matching the official Moonlight Android built-in controller layout).
  * Optional style toggle: PlayStation DualSense symbols (△ ○ ✕ □).
@@ -49,6 +49,22 @@
     navigator.maxTouchPoints > 0 ||
     window.matchMedia("(pointer: coarse)").matches;
 
+  const isIOS =
+    /iPhone|iPad|iPod/i.test(navigator.userAgent || "") ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const hasMSE = typeof window.MediaSource === "function";
+  const needsWebRTC = isIOS || !hasMSE;
+
+  const URL_PARAMS = (function () {
+    try {
+      return new URLSearchParams(window.location.search || "");
+    } catch (_) {
+      return new URLSearchParams();
+    }
+  })();
+
+  const MIGRATION_KEY_V34 = "cr_ml_v34_migrated";
+
   function loadSettings() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY_SETTINGS);
@@ -91,13 +107,13 @@
         next.fps = 60;
       }
       if (!next.bitrate || typeof next.bitrate !== "number" || next.bitrate < 500) {
-        next.bitrate = 8000;
+        next.bitrate = 12000;
       }
       if (
         !next.videoSize ||
         !["720p", "1080p", "1440p", "4k", "native", "custom"].includes(next.videoSize)
       ) {
-        next.videoSize = "720p";
+        next.videoSize = "1080p";
       }
       if (
         !next.videoSizeCustom ||
@@ -106,14 +122,47 @@
         next.videoSizeCustom.width < 320 ||
         next.videoSizeCustom.height < 240
       ) {
-        next.videoSizeCustom = { width: 1280, height: 720 };
+        next.videoSizeCustom = { width: 1920, height: 1080 };
       }
 
-      // CRITICAL FIX for "ICE candidate" stall / "video stream: null" over
-      // Cloudflare Tunnel (trycloudflare.com only proxies TCP/HTTPS/WSS, NOT UDP WebRTC!).
-      // Default to "websocket" so streams connect reliably everywhere with zero ICE hangs.
+      // One-time v3.4 upgrade: lift old v3.3 defaults (720p / 8 Mbps) to
+      // Moonlight-grade 1080p 60fps 12 Mbps and auto-heal iPhone cached transport.
+      let alreadyMigrated = false;
+      try {
+        alreadyMigrated = localStorage.getItem(MIGRATION_KEY_V34) === "1";
+      } catch (_) {}
+      if (!alreadyMigrated) {
+        if (!qualityPreset && next.videoSize === "720p" && next.bitrate === 8000) {
+          next.videoSize = "1080p";
+          next.videoSizeCustom = { width: 1920, height: 1080 };
+          next.bitrate = 12000;
+          next.fps = 60;
+          next.videoCodec = "h264";
+        }
+        if (needsWebRTC && (!transportMode || transportMode === "websocket")) {
+          next.dataTransport = "webrtc";
+          next.forceVideoElementRenderer = true;
+          next.canvasRenderer = false;
+          next.videoCodec = "h264";
+        }
+        try {
+          localStorage.setItem(MIGRATION_KEY_V34, "1");
+        } catch (_) {}
+      }
+
+      // Transport selection:
+      //  - Apple WebKit (iPhone Safari AND Chrome) does NOT expose MediaSource
+      //    (and moonlight-web has no ManagedMediaSource path), so WebSocket MSE
+      //    returns "video stream: null". Always prefer WebRTC + native <video>
+      //    hardware decoding on iOS / missing MediaSource!
+      //  - Desktop/Android with MediaSource default to "websocket" so streams
+      //    connect reliably over Cloudflare Tunnel until a TURN server is set.
       if (transportMode && ["websocket", "auto", "webrtc"].includes(transportMode)) {
         next.dataTransport = transportMode;
+      } else if (needsWebRTC) {
+        if (!next.dataTransport || next.dataTransport === "auto" || next.dataTransport === "websocket") {
+          next.dataTransport = "webrtc";
+        }
       } else if (!next.dataTransport || next.dataTransport === "auto") {
         next.dataTransport = "websocket";
       }
@@ -127,29 +176,41 @@
       }
 
       if (qualityPreset === "low_latency") {
-        next.bitrate = 4500;
+        next.bitrate = 6000;
         next.fps = 60;
         next.videoCodec = "h264";
         next.videoSize = "720p";
         next.videoSizeCustom = { width: 1280, height: 720 };
         next.hdr = false;
+        next.canvasVsync = false;
       } else if (qualityPreset === "balanced") {
-        next.bitrate = 8000;
-        next.fps = 60;
-        next.videoCodec = "h264";
-        next.videoSize = "720p";
-        next.videoSizeCustom = { width: 1280, height: 720 };
-        next.hdr = false;
-      } else if (qualityPreset === "hd") {
-        next.bitrate = 14000;
+        next.bitrate = 12000;
         next.fps = 60;
         next.videoCodec = "h264";
         next.videoSize = "1080p";
         next.videoSizeCustom = { width: 1920, height: 1080 };
         next.hdr = false;
+        next.canvasVsync = false;
+      } else if (qualityPreset === "hd") {
+        next.bitrate = 20000;
+        next.fps = 60;
+        next.videoCodec = "h264";
+        next.videoSize = "1080p";
+        next.videoSizeCustom = { width: 1920, height: 1080 };
+        next.hdr = false;
+        next.canvasVsync = false;
       }
 
-      if (rendererMode === "video" && next.dataTransport !== "websocket") {
+      // Renderer selection:
+      //  - On iOS / missing MediaSource with WebRTC, force native <video> element
+      //    so hardware H.264 decoding runs with zero MediaSource dependency.
+      //  - forceVideoElementRenderer is WebRTC-only in moonlight-web; keep false on WebSocket.
+      if (next.dataTransport === "webrtc" && needsWebRTC && rendererMode !== "canvas") {
+        next.forceVideoElementRenderer = true;
+        next.canvasRenderer = false;
+        next.videoCodec = "h264";
+        next.hdr = false;
+      } else if (rendererMode === "video" && next.dataTransport !== "websocket") {
         next.forceVideoElementRenderer = true;
         next.canvasRenderer = false;
         next.videoCodec = "h264";
@@ -158,7 +219,6 @@
         next.canvasRenderer = true;
         next.videoCodec = "h264";
       } else if (rendererMode === "auto" || next.dataTransport === "websocket") {
-        // forceVideoElementRenderer is WebRTC-only in moonlight-web; keep false on WebSocket!
         next.forceVideoElementRenderer = false;
         next.canvasRenderer = false;
       }
@@ -171,7 +231,22 @@
     } catch (_) {}
   }
 
-  applyMoonlightSettings(null, null, null);
+  // Apply URL parameters BEFORE stream.js reads localStorage.mlSettings!
+  // (Upstream stream.js does NOT read ?dataTransport=... from location.search.)
+  const initialTransportParam = URL_PARAMS.get("dataTransport");
+  const initialQualityParam = URL_PARAMS.get("quality");
+  const initialRendererParam = URL_PARAMS.get("renderer");
+  applyMoonlightSettings(
+    initialQualityParam && ["low_latency", "balanced", "hd"].includes(initialQualityParam)
+      ? initialQualityParam
+      : null,
+    initialRendererParam && ["auto", "video", "canvas"].includes(initialRendererParam)
+      ? initialRendererParam
+      : null,
+    initialTransportParam && ["websocket", "auto", "webrtc"].includes(initialTransportParam)
+      ? initialTransportParam
+      : null
+  );
 
   let physicalGamepadName = null;
   let physicalConnected = false;
@@ -853,6 +928,8 @@
           vibration: settings.vibration,
           mapping: settings.mapping,
           touchCapable: isTouchCapable,
+          isIOS: isIOS,
+          hasMSE: hasMSE,
         },
         "*"
       );
