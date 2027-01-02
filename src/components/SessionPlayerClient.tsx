@@ -84,7 +84,7 @@ const DEFAULT_CTRL_SETTINGS: ControllerSettings = {
 const CTRL_STORAGE_KEY = "cr_controller_settings_v3";
 const QUALITY_STORAGE_KEY = "cr_stream_quality_v3";
 const RENDERER_STORAGE_KEY = "cr_video_renderer_v2";
-const TRANSPORT_STORAGE_KEY = "cr_transport_mode_v3";
+const TRANSPORT_STORAGE_KEY = "cr_transport_mode_v4";
 const FIT_STORAGE_KEY = "cr_video_fit_v1";
 const FPS_STORAGE_KEY = "cr_stream_fps_v1";
 const CODEC_STORAGE_KEY = "cr_stream_codec_v1";
@@ -137,16 +137,17 @@ function hasMediaSource(): boolean {
 }
 
 function loadSavedTransport(): TransportMode {
-  if (typeof window === "undefined") return "auto";
+  if (typeof window === "undefined") return "websocket";
   try {
     const raw = window.localStorage.getItem(TRANSPORT_STORAGE_KEY);
     if (raw === "websocket" || raw === "auto" || raw === "webrtc") return raw;
   } catch {
     // ignore
   }
-  // Apple WebKit (iPhone Chrome & Safari) lacks MediaSource; force WebRTC + native <video>.
-  // Desktop & Android default to "auto" (low-latency WebRTC UDP first, WebSocket fallback).
-  return isIOSDevice() || !hasMediaSource() ? "webrtc" : "auto";
+  // Apple WebKit (iPhone Safari / Chrome / Nexus+) lacks MediaSource -> WebRTC + <video>.
+  // Desktop & Android default to "websocket" for instant ~1s connect over every network
+  // (Wi-Fi, 4G/5G, Cloudflare Tunnel) without stalling on WebRTC ICE candidates.
+  return isIOSDevice() || !hasMediaSource() ? "webrtc" : "websocket";
 }
 
 function loadSavedRenderer(): VideoRendererMode {
@@ -229,7 +230,7 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
   const [ctrlSettings, setCtrlSettings] = useState<ControllerSettings>(DEFAULT_CTRL_SETTINGS);
   const [qualityPreset, setQualityPreset] = useState<QualityPreset>("balanced");
   const [rendererMode, setRendererMode] = useState<VideoRendererMode>("auto");
-  const [transportMode, setTransportMode] = useState<TransportMode>("auto");
+  const [transportMode, setTransportMode] = useState<TransportMode>("websocket");
   const [videoFit, setVideoFit] = useState<VideoFitMode>("fit");
   const [streamFps, setStreamFps] = useState<StreamFps>(60);
   const [streamCodec, setStreamCodec] = useState<StreamCodec>("h264");
@@ -1606,17 +1607,17 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
                         {
                           id: "low_latency",
                           title: "Low Latency (4G / Mobile)",
-                          desc: "720p · 60 FPS · 5 Mbps · Fastest response",
+                          desc: "720p · 60 FPS · 5 Mbps · Fastest start",
                         },
                         {
                           id: "balanced",
                           title: "Balanced (Smooth — Recommended)",
-                          desc: "1080p · 60 FPS · 10 Mbps · Zero stutter",
+                          desc: "720p · 60 FPS · 8 Mbps · Zero stutter",
                         },
                         {
                           id: "hd",
                           title: "HD Quality (Wi-Fi / WebRTC)",
-                          desc: "1080p · 60 FPS · 18 Mbps · Sharpest",
+                          desc: "1080p · 60 FPS · 16 Mbps · Sharpest",
                         },
                       ] as const
                     ).map((q) => (
@@ -1724,7 +1725,7 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
                     ))}
                   </div>
                   <p className="mt-1.5 text-[10px] leading-relaxed text-[#a3a3a3]">
-                    <strong>Auto</strong> tries ultra-low-latency <strong>WebRTC UDP</strong> first and falls back to WebSocket automatically if UDP is blocked. <strong>iPhone (Safari &amp; Chrome)</strong> uses WebRTC + Video (HW). Tap Reload after switching.
+                    <strong>WebSocket</strong> connects in ~1s on all Android &amp; Desktop networks (no router setup needed). Switch to <strong>Auto / WebRTC</strong> only once UDP 50700–50750 is forwarded on the router. <strong>iPhone</strong> always uses WebRTC + Video (HW).
                   </p>
                 </div>
 

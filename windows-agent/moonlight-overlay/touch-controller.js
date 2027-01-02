@@ -1,4 +1,4 @@
-/* CloudRig Built-In On-Screen Controller for moonlight-web (v3.8)
+/* CloudRig Built-In On-Screen Controller for moonlight-web (v3.9)
  * Default: Moonlight Classic (clean translucent monochrome frosted circles
  * matching the official Moonlight Android built-in controller layout).
  * Optional style toggle: PlayStation DualSense symbols (△ ○ ✕ □).
@@ -65,6 +65,7 @@
 
   const MIGRATION_KEY_V34 = "cr_ml_v34_migrated";
   const MIGRATION_KEY_V38 = "cr_ml_v38_migrated";
+  const MIGRATION_KEY_V39 = "cr_ml_v39_migrated";
   const STORAGE_KEY_FIT = "cr_video_fit_v1";
 
   function applyVideoFit(mode) {
@@ -174,30 +175,27 @@
         } catch (_) {}
       }
 
-      // One-time v3.8 upgrade: prefer "auto" (WebRTC UDP first -> WebSocket fallback)
-      // on desktop/Android now that UDP 50700-50750 is configured, and trim 12 -> 10 Mbps
-      // balanced bitrate to reduce TCP bufferbloat & jitter.
-      let migrated38 = false;
+      // One-time v3.9 fix: restore "websocket" default on Desktop/Android so
+      // streams connect in ~1s instead of hanging on WebRTC ICE candidates when
+      // router UDP 50700-50750 port forwarding isn't enabled yet.
+      let migrated39 = false;
       try {
-        migrated38 = localStorage.getItem(MIGRATION_KEY_V38) === "1";
+        migrated39 = localStorage.getItem(MIGRATION_KEY_V39) === "1";
       } catch (_) {}
-      if (!migrated38) {
-        if (!needsWebRTC && !transportMode && next.dataTransport === "websocket") {
-          next.dataTransport = "auto";
-        }
-        if (!qualityPreset && next.bitrate === 12000) {
-          next.bitrate = 10000;
+      if (!migrated39) {
+        if (!needsWebRTC && (!transportMode || transportMode === "auto") && next.dataTransport === "auto") {
+          next.dataTransport = "websocket";
         }
         try {
-          localStorage.setItem(MIGRATION_KEY_V38, "1");
+          localStorage.setItem(MIGRATION_KEY_V39, "1");
         } catch (_) {}
       }
 
       // Transport selection:
-      //  - Apple WebKit (iPhone Safari & Chrome) lacks MediaSource -> always prefer
-      //    WebRTC + native <video> hardware decoding (zero null stream!).
-      //  - Desktop/Android default to "auto" (tries low-latency WebRTC UDP first,
-      //    falls back seamlessly to WebSocket if UDP is blocked).
+      //  - Apple WebKit (iPhone Safari / Chrome / Nexus+) lacks MediaSource ->
+      //    always prefer WebRTC + native <video> hardware decoding.
+      //  - Desktop/Android default to "websocket" for instant ~1s connect across
+      //    every network (Wi-Fi, 4G/5G, Cloudflare Tunnel) with zero ICE stall!
       if (transportMode && ["websocket", "auto", "webrtc"].includes(transportMode)) {
         next.dataTransport = transportMode;
       } else if (needsWebRTC) {
@@ -205,7 +203,7 @@
           next.dataTransport = "webrtc";
         }
       } else if (!next.dataTransport) {
-        next.dataTransport = "auto";
+        next.dataTransport = "websocket";
       }
 
       if (typeof next.hdr !== "boolean") next.hdr = false;
@@ -224,14 +222,14 @@
         next.hdr = false;
         next.canvasVsync = false;
       } else if (qualityPreset === "balanced") {
-        next.bitrate = 10000;
+        next.bitrate = 8000;
         next.fps = 60;
-        next.videoSize = "1080p";
-        next.videoSizeCustom = { width: 1920, height: 1080 };
+        next.videoSize = "720p";
+        next.videoSizeCustom = { width: 1280, height: 720 };
         next.hdr = false;
         next.canvasVsync = false;
       } else if (qualityPreset === "hd") {
-        next.bitrate = 18000;
+        next.bitrate = 16000;
         next.fps = 60;
         next.videoSize = "1080p";
         next.videoSizeCustom = { width: 1920, height: 1080 };
@@ -969,7 +967,7 @@
           if ("disableRemotePlayback" in video && !video.disableRemotePlayback) {
             video.disableRemotePlayback = true;
           }
-          if (video.readyState >= 2 && video.videoWidth > 0) return true;
+          if (video.readyState >= 1 && video.videoWidth > 0) return true;
         }
         const modal = document.getElementById("modal-overlay");
         const modalClosed = modal && modal.classList.contains("modal-disabled");
@@ -986,6 +984,8 @@
         const p = connectModal.querySelector("p");
         const text = String((p && p.textContent) || "").toLowerCase();
         if (!text) return false;
+        // Don't treat "falling back to Web Socket" as fatal
+        if (text.includes("falling back")) return false;
         return (
           text.includes("failed") ||
           text.includes("error") ||
@@ -1032,10 +1032,12 @@
         sub.textContent = "Tap Retry to reconnect your game stream.";
         return;
       }
-      if (elapsed > 22000) {
+      if (elapsed > 14000) {
         loaderEl.classList.add("cr-loader-error");
-        title.textContent = "Taking longer than usual";
-        sub.textContent = "Check your connection and tap Retry.";
+        title.textContent = needsWebRTC ? "Waiting for direct video" : "Taking longer than usual";
+        sub.textContent = needsWebRTC
+          ? "Connect on the same Wi-Fi or ask admin to forward UDP 50700-50750, then tap Retry."
+          : "Tap Retry to reconnect quickly.";
         return;
       }
       if (elapsed > 4500) {
