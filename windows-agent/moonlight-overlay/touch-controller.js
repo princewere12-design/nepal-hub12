@@ -1,4 +1,4 @@
-/* CloudRig Built-In On-Screen Controller for moonlight-web (v3.6)
+/* CloudRig Built-In On-Screen Controller for moonlight-web (v3.7)
  * Default: Moonlight Classic (clean translucent monochrome frosted circles
  * matching the official Moonlight Android built-in controller layout).
  * Optional style toggle: PlayStation DualSense symbols (△ ○ ✕ □).
@@ -64,6 +64,30 @@
   })();
 
   const MIGRATION_KEY_V34 = "cr_ml_v34_migrated";
+  const STORAGE_KEY_FIT = "cr_video_fit_v1";
+
+  function applyVideoFit(mode) {
+    const clean = mode === "fill" || mode === "stretch" ? mode : "fit";
+    try {
+      if (document.body) {
+        document.body.setAttribute("data-video-fit", clean);
+      }
+      localStorage.setItem(STORAGE_KEY_FIT, clean);
+    } catch (_) {}
+    return clean;
+  }
+
+  function loadInitialVideoFit() {
+    const param = URL_PARAMS.get("fit");
+    if (param === "fit" || param === "fill" || param === "stretch") return param;
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY_FIT);
+      if (saved === "fit" || saved === "fill" || saved === "stretch") return saved;
+    } catch (_) {}
+    return "fit";
+  }
+
+  let currentVideoFit = loadInitialVideoFit();
 
   function loadSettings() {
     try {
@@ -1083,6 +1107,7 @@
           touchCapable: isTouchCapable,
           isIOS: isIOS,
           hasMSE: hasMSE,
+          videoFit: currentVideoFit,
         },
         "*"
       );
@@ -1126,6 +1151,9 @@
           "*"
         );
       } catch (_) {}
+    } else if (msg.type === "cloudrig:fit" && msg.mode) {
+      currentVideoFit = applyVideoFit(msg.mode);
+      notifyParentStatus();
     } else if (msg.type === "cloudrig:toggle-sidebar") {
       const btn = document.getElementById("sidebar-button");
       if (btn) btn.click();
@@ -1242,6 +1270,7 @@
 
     overlayEl.append(shLeft, shRight, lsWrap, dpad, rsWrap, face, center);
     document.body.appendChild(overlayEl);
+    currentVideoFit = applyVideoFit(currentVideoFit);
     buildStreamLoader();
 
     // Standalone toggle only when opened outside CloudRig's iframe

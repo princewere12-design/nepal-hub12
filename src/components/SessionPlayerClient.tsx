@@ -55,6 +55,7 @@ type ButtonMapping = "standard" | "swap_xo" | "swap_triggers" | "swap_sticks";
 type QualityPreset = "low_latency" | "balanced" | "hd";
 type VideoRendererMode = "auto" | "video" | "canvas";
 type TransportMode = "websocket" | "auto" | "webrtc";
+type VideoFitMode = "fit" | "fill" | "stretch";
 
 interface ControllerSettings {
   mode: ControllerMode;
@@ -82,6 +83,18 @@ const CTRL_STORAGE_KEY = "cr_controller_settings_v3";
 const QUALITY_STORAGE_KEY = "cr_stream_quality_v3";
 const RENDERER_STORAGE_KEY = "cr_video_renderer_v2";
 const TRANSPORT_STORAGE_KEY = "cr_transport_mode_v2";
+const FIT_STORAGE_KEY = "cr_video_fit_v1";
+
+function loadSavedFit(): VideoFitMode {
+  if (typeof window === "undefined") return "fit";
+  try {
+    const raw = window.localStorage.getItem(FIT_STORAGE_KEY);
+    if (raw === "fit" || raw === "fill" || raw === "stretch") return raw;
+  } catch {
+    // ignore
+  }
+  return "fit";
+}
 
 function isIOSDevice(): boolean {
   if (typeof window === "undefined") return false;
@@ -192,6 +205,7 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
   const [qualityPreset, setQualityPreset] = useState<QualityPreset>("balanced");
   const [rendererMode, setRendererMode] = useState<VideoRendererMode>("auto");
   const [transportMode, setTransportMode] = useState<TransportMode>("websocket");
+  const [videoFit, setVideoFit] = useState<VideoFitMode>("fit");
   const [physicalPadConnected, setPhysicalPadConnected] = useState(false);
   const [physicalPadName, setPhysicalPadName] = useState<string | null>(null);
   const [virtualPadActive, setVirtualPadActive] = useState(false);
@@ -206,6 +220,7 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
     setQualityPreset(loadSavedQuality());
     setRendererMode(loadSavedRenderer());
     setTransportMode(loadSavedTransport());
+    setVideoFit(loadSavedFit());
     const touch =
       "ontouchstart" in window ||
       navigator.maxTouchPoints > 0 ||
@@ -355,6 +370,19 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
         // ignore
       }
       postToStream({ type: "cloudrig:quality", transport });
+    },
+    [postToStream]
+  );
+
+  const applyVideoFit = useCallback(
+    (mode: VideoFitMode) => {
+      setVideoFit(mode);
+      try {
+        window.localStorage.setItem(FIT_STORAGE_KEY, mode);
+      } catch {
+        // ignore
+      }
+      postToStream({ type: "cloudrig:fit", mode });
     },
     [postToStream]
   );
@@ -520,6 +548,7 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
         u.searchParams.set("dataTransport", transportMode);
         u.searchParams.set("quality", qualityPreset);
         u.searchParams.set("renderer", rendererMode);
+        u.searchParams.set("fit", videoFit);
       }
       return u.toString();
     } catch {
@@ -552,6 +581,10 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
   const qualityPresetRef = useRef(qualityPreset);
   const rendererModeRef = useRef(rendererMode);
   const transportModeRef = useRef(transportMode);
+  const videoFitRef = useRef(videoFit);
+  useEffect(() => {
+    videoFitRef.current = videoFit;
+  }, [videoFit]);
   useEffect(() => {
     ctrlSettingsRef.current = ctrlSettings;
   }, [ctrlSettings]);
@@ -575,6 +608,7 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
         renderer: rendererModeRef.current,
         transport: transportModeRef.current,
       });
+      postToStream({ type: "cloudrig:fit", mode: videoFitRef.current });
       postToStream({ type: "cloudrig:ping" });
     }, 600);
     const t2 = window.setTimeout(() => {
@@ -1458,6 +1492,42 @@ export function SessionPlayerClient({ token }: SessionPlayerClientProps) {
               </>
             ) : (
               <>
+                {/* Screen Scale (Removes left/right black bars on wide phones!) */}
+                <div>
+                  <label className="mb-1.5 block text-[11px] font-medium text-[#d1d1d1]">
+                    Screen Size (Remove Black Bars)
+                  </label>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(
+                      [
+                        { id: "fit", label: "Fit" },
+                        { id: "fill", label: "Fill Zoom" },
+                        { id: "stretch", label: "Stretch" },
+                      ] as const
+                    ).map((s) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => applyVideoFit(s.id)}
+                        className={`rounded-lg border px-2 py-2 text-[11px] font-medium transition ${
+                          videoFit === s.id
+                            ? "border-[#00b8d4] bg-[#00b8d4]/15 text-[#8ee8f5]"
+                            : "border-[#2b2e38] bg-[#1c1f27] text-[#d1d1d1] hover:border-[#5c5c5c]"
+                        }`}
+                      >
+                        {s.label}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-1.5 text-[10px] leading-relaxed text-[#a3a3a3]">
+                    {videoFit === "fit"
+                      ? "Original 16:9 ratio (black bars on ultra-wide phones)."
+                      : videoFit === "fill"
+                      ? "Fills full screen edge-to-edge with natural proportions (no side bars)."
+                      : "Stretches game to cover 100% of your phone screen (no bars, full HUD visible)."}
+                  </p>
+                </div>
+
                 {/* Streaming Quality Preset */}
                 <div>
                   <label className="mb-1.5 block text-[11px] font-medium text-[#d1d1d1]">

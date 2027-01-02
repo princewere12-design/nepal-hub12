@@ -24,6 +24,38 @@ body.stream #input {
   background: transparent !important;
 }
 
+/* ===================================================================== */
+/* SCREEN SCALE MODE (Fit / Fill / Stretch — removes side black bars!)   */
+/* ===================================================================== */
+body.stream[data-video-fit="fit"] video.video-stream,
+body.stream[data-video-fit="fit"] canvas.video-stream {
+  object-fit: contain !important;
+}
+
+body.stream[data-video-fit="fill"] video.video-stream,
+body.stream[data-video-fit="fill"] canvas.video-stream {
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  max-height: none !important;
+  top: 50% !important;
+  left: 50% !important;
+  transform: translate(-50%, -50%) !important;
+  object-fit: cover !important;
+}
+
+body.stream[data-video-fit="stretch"] video.video-stream,
+body.stream[data-video-fit="stretch"] canvas.video-stream {
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  max-height: none !important;
+  top: 50% !important;
+  left: 50% !important;
+  transform: translate(-50%, -50%) !important;
+  object-fit: fill !important;
+}
+
 /* Hide moonlight-web's raw technical connection log modal ("Waiting for Web Socket...") */
 body.stream #modal-overlay:has(.modal-video-connect) {
   opacity: 0 !important;
